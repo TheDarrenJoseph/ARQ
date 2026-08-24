@@ -21,6 +21,7 @@ use ratatui::layout::Rect;
 use ratatui::prelude::{Color, Modifier, StatefulWidget, Style};
 use ratatui::widgets::{Block, Borders, Widget};
 use std::convert::TryInto;
+use std::fmt::format;
 use termion::event::Key;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
@@ -48,7 +49,10 @@ impl ContainerWidget {
 #[derive(Debug, Clone)]
 pub struct ContainerWidgetData {
     pub container : Container,
-    pub ui_area: Area,
+    // Optional override for the UI area
+    // This allows us to pre-set the UI area for cases where we don't call render immediately
+    // Such as UI registered widgets
+    pub ui_area_override: Option<Area>,
     pub item_list_selection : ItemListSelection,
     pub usage_commands: Vec<UsageCommand>,
     pub event_sender: mpsc::UnboundedSender<UIEvent>
@@ -62,7 +66,7 @@ pub struct WorldContainerWidgetData {
 impl ContainerWidgetData {
     pub(crate) fn new(
         container: Container,
-        ui_area: Area,
+        ui_area: Option<Area>,
         line_count: i32,
         usage_commands: Vec<UsageCommand>,
         sender: UnboundedSender<UIEvent>
@@ -71,7 +75,7 @@ impl ContainerWidgetData {
         let item_list_selection =  ItemListSelection::new(items.clone(), line_count.into());
         ContainerWidgetData {
             container: container.clone(),
-            ui_area: ui_area.clone(),
+            ui_area_override: ui_area.clone(),
             item_list_selection,
             usage_commands: usage_commands,
             event_sender: sender
@@ -400,6 +404,11 @@ impl StatefulWidget for ContainerWidget {
 
 
     fn render(mut self, area: Rect, buf: &mut Buffer, data: &mut ContainerWidgetData) {
+        let total_area_rect = if let Some(ui_area_override) = data.ui_area_override {
+            ui_area_override.to_rect()
+        } else {
+            area
+        };
 
         // For the container, we need to obey the area provided to us
         // as we don't know the context of where we're being displayed
@@ -408,17 +417,17 @@ impl StatefulWidget for ContainerWidget {
         let container = &mut data.container;
         let item_list_selection = &mut data.item_list_selection;
 
-        let window_block = Block::default()
+        let container_contents_block = Block::default()
             .borders(Borders::ALL)
             .title(container.get_self_item().get_name().clone());
-        let window_area = Rect::new(area.x.clone(), area.y.clone(), area.width.clone(), area.height.clone());
-        let inventory_item_lines = window_area.height - 3;
+        let container_contents_area = Rect::new(total_area_rect.x, total_area_rect.y, total_area_rect.width / 2, total_area_rect.height);
+        let inventory_item_lines = container_contents_area.height - 3;
         self.row_count = inventory_item_lines as i32;
         item_list_selection.page_line_count = inventory_item_lines as i32;
-        window_block.render(window_area, buf);
+        container_contents_block.render(container_contents_area, buf);
 
         let headings = build_headings(self.columns.clone());
-        let headings_area = Rect::new(area.x.clone() + 1, area.y.clone() + 1, area.width.clone() - 4, 2);
+        let headings_area = Rect::new(total_area_rect.x + 1, total_area_rect.y + 1, total_area_rect.width - 4, 2);
         headings.render(headings_area, buf);
 
         let mut line_index = 0;
@@ -432,14 +441,14 @@ impl StatefulWidget for ContainerWidget {
                 let item = &c.get_self_item();
                 // The x offset is the starting x
                 // + 1 to avoid the left-hand border
-                let mut x_offset: u16 = area.x.clone() + 1;
+                let mut x_offset: u16 = total_area_rect.x.clone() + 1;
                 // The y offset is the starting y
                 // + 2 (to avoid top border and the header row)
                 // + line index (to avoid previous lines)
-                let y_offset: u16 = area.y.clone() as u16 + 2 + line_index.clone() as u16;
+                let y_offset: u16 = total_area_rect.y.clone() as u16 + 2 + line_index.clone() as u16;
 
                 let current_index = item_list_selection.is_focused(item_index);
-                let selected = item_list_selection.is_selected(item_index);
+                let is_selected = item_list_selection.is_selected(item_index);
 
                 for column in &self.columns {
 
@@ -450,11 +459,11 @@ impl StatefulWidget for ContainerWidget {
                     };
 
                     let mut column_text = build_paragraph(column_text);
-                    if current_index.clone() && selected.clone() {
+                    if current_index.clone() && is_selected.clone() {
                         column_text = column_text.style(Style::default().fg(Color::Green).add_modifier(Modifier::REVERSED));
                     } else if current_index {
                         column_text = column_text.style(Style::default().add_modifier(Modifier::REVERSED));
-                    } else if selected {
+                    } else if is_selected {
                         column_text = column_text.style(Style::default().fg(Color::Green));
                     }
 
@@ -463,6 +472,38 @@ impl StatefulWidget for ContainerWidget {
                     column_text.render(text_area, buf);
                     x_offset += column_length as u16;
                 }
+
+                let is_focused = item_list_selection.is_focused(item_index);
+                // Update the details pane with the details of the currently selected item
+                if is_focused {
+                    let item_details_block = Block::default()
+                        .borders(Borders::ALL)
+                        .title("Details");
+                    let item_details_area = Rect::new(
+                        total_area_rect.x.clone() + total_area_rect.width / 2,
+                        total_area_rect.y,
+                        total_area_rect.width / 2,
+                        total_area_rect.height
+                    );
+                    item_details_block.render(item_details_area, buf);
+
+                    let self_item = c.get_self_item();
+
+                    let mut item_summary = build_paragraph(
+                        format!("{:?} ({})", self_item.get_type(), self_item.get_form().clone().name())
+                    );
+                    // 1 line summary
+                    let item_summary_area = Rect::new(
+                        // + 1 to avoid borders
+                        item_details_area.x + 1,
+                        item_details_area.y + 1,
+                        // - 1 to avoid right-hand border
+                        item_details_area.width - 1,
+                        1
+                    );
+                    item_summary.render(item_summary_area, buf);
+                }
+
                 line_index += 1;
             }
             
@@ -473,11 +514,11 @@ impl StatefulWidget for ContainerWidget {
             //usage_text.render(text_area, buf);
 
             // From right hand to left hand side draw the info text
-            let page_count = build_page_count(&item_list_selection, window_area.clone());
+            let page_count = build_page_count(&item_list_selection, container_contents_area.clone());
             page_count.0.render(page_count.1, buf);
 
             let page_count_text_length = page_count.2;
-            let weight_limit = build_weight_limit(&data.container, window_area.clone(), page_count_text_length);
+            let weight_limit = build_weight_limit(&data.container, container_contents_area.clone(), page_count_text_length);
             weight_limit.0.render(weight_limit.1, buf);
         }
     }

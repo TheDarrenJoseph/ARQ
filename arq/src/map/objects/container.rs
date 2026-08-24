@@ -48,19 +48,19 @@ impl Container {
 
     pub fn is_moveable_container(&self) -> bool {
         let container_type_valid = self.container_type == ContainerType::OBJECT;
-        let item_type_valid = self.item.item_type == ItemType::CONTAINER;
+        let item_type_valid = *self.item.get_type() == ItemType::CONTAINER;
         return container_type_valid && item_type_valid;
     }
 
     pub fn is_fixed_container(&self) -> bool {
         let container_type_valid = self.container_type == ContainerType::AREA;
-        let item_type_valid = self.item.item_type == ItemType::CONTAINER;
+        let item_type_valid = *self.item.get_type() == ItemType::CONTAINER;
         return container_type_valid && item_type_valid;
     }
 
     pub fn is_true_container(&self) -> bool {
         let container_type_valid = (self.container_type == ContainerType::OBJECT) | (self.container_type == ContainerType::AREA);
-        let item_type_valid = self.item.item_type == ItemType::CONTAINER;
+        let item_type_valid = *self.item.get_type() == ItemType::CONTAINER;
         return container_type_valid && item_type_valid;
     }
 
@@ -435,7 +435,7 @@ impl Container {
     }
 
     pub fn add_item(&mut self, item : Item) -> Result<(), ErrorWrapper> {
-        match item.item_type {
+        match item.get_type() {
             // Container items should only ever be the meta item for a container
             ItemType::CONTAINER => {
                 ErrorWrapper::internal_result(String::from("Cannot add an item of type CONTAINER to another container."))

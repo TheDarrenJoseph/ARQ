@@ -115,9 +115,9 @@ impl Dimensions {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
     id : Uuid,
-    pub item_type: ItemType,
+    item_type: ItemType,
     item_form: ItemForm,
-    material_type: MaterialType,
+    pub material_type: MaterialType,
     // Future TODO add Dimensions once we have standardised item building
     name : String,
     pub symbol : Symbol,
@@ -139,6 +139,15 @@ impl Item {
             self.name.clone()
         }
     }
+
+    pub fn get_type(&self) -> &ItemType {
+        &self.item_type
+    }
+
+    pub fn get_form(&self) -> &ItemForm {
+        &self.item_form
+    }
+    
     pub fn get_default_name(&self) -> String {
         format!("{} {}", self.material_type.clone().name(), self.item_form.clone().name())
     }

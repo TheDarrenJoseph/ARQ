@@ -14,13 +14,13 @@ use crate::engine::level::Level;
 use crate::error::errors::{ErrorType, ErrorWrapper};
 use crate::input::{IoKeyInputResolver, KeyInputResolver, MockKeyInputResolver};
 use crate::map::objects::container::Container;
-use crate::map::position::Position;
+use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::bindings::open_bindings::{map_open_input_to_side, OpenInput, OpenKeyBindings};
 use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::{UIViewMode, UI};
-use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
+use crate::ui::ui_areas::{UIArea, UI_AREA_NAME_MAIN};
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::standard::usage_line::UsageCommand;
 use crate::widget::stateful::container_widget::{ContainerWidget, ContainerWidgetData, WorldContainerWidgetData};
@@ -186,12 +186,14 @@ impl <B: ratatui::backend::Backend> OpenCommandNew<'_, B> {
 
         let container_id = c.get_self_item().get_id();
         let main_area = ui_areas.get_area(UI_AREA_NAME_MAIN).unwrap();
-        let ui_area = main_area.area;
+        // Properly calculate the inner window pane area for the left-hand container widget
+        let ui_area = container_pane_ui_area(main_area.clone());
+
         // Total area height - 3 for title, heading, and stat line
         let line_count = main_area.area.height - 3;
         let widget_data = ContainerWidgetData::new(
             c.clone(),
-            ui_area.clone(),
+            Some(ui_area),
             line_count as i32,
             world_container_default_usage_commands(),
             container_event_sender.clone()
@@ -427,12 +429,14 @@ async fn handle_container_event<'a, B: ratatui::backend::Backend>(
                 ui.add_stateful_widget(StatefulWidgetType::Container(container_widget));
 
                 let main_area = ui_areas.get_area(UI_AREA_NAME_MAIN).unwrap();
-                let ui_area = main_area.area;
+                // Properly calculate the inner window pane area for the left-hand container widget
+                let ui_area = container_pane_ui_area(main_area.clone());
+
                 // Total area height - 3 for title, heading, and stat line
                 let line_count = main_area.area.height - 3;
                 let container_widget_data = ContainerWidgetData::new(
                     target_container,
-                    ui_area.clone(),
+                    Some(ui_area),
                     line_count as i32,
                     world_container_default_usage_commands(),
                     child_container_sender.clone()
@@ -610,3 +614,17 @@ async fn handle_container_event<'a, B: ratatui::backend::Backend>(
     true
 }
 
+fn container_pane_ui_area(main_area: UIArea) -> Area {
+    Area::new(
+        Position::new(
+            // + 1 to avoid the outer window border
+            main_area.area.start_position.x + 1,
+            // +1 to avoid the stat bar
+            main_area.area.start_position.y + 1
+        ),
+        // -2 for outer window borders
+        main_area.area.width - 2,
+        // -1 to account for the stat bar
+        main_area.area.height - 1
+    )
+}

@@ -418,6 +418,13 @@ impl StatefulWidget for CharacterDetailsWidget {
     type State = CharacterDetailsWidgetData;
 
     fn render(self, area: Rect, buf: &mut Buffer, data: &mut Self::State) {
+
+        data.get_character();
+        if data.widget_list.widgets.is_empty() {
+            log::info!("Building input widgets...");
+            data.build_widgets();
+        }
+
         let title = match data.view_mode {
             ViewMode::CREATION => {
                 "Character Creation"
@@ -427,49 +434,28 @@ impl StatefulWidget for CharacterDetailsWidget {
             }
         };
 
-
-        let window_block = Block::default()
-            .borders(Borders::ALL)
-            .title(title);
-
-        data.get_character();
-        if data.widget_list.widgets.is_empty() {
-            log::info!("Building input widgets...");
-            data.build_widgets();
-        }
-
         let attributes_block = Block::default()
             .borders(Borders::ALL)
             .title("Attributes");
+        let attributes_rect = Rect::new(area.x, area.y, area.width / 2, area.height);
+
+        let info_block = Block::default()
+            .borders(Borders::ALL)
+            .title("Info");
+
+        let info_rect = Rect::new(
+            area.x.clone() + area.width / 2,
+            area.y,
+            area.width / 2,
+            area.height
+        );
 
         let all_attributes = all_attributes();
 
         let mut _attribute_start = (data.widget_list.widgets.len() as u16 - 1) - (all_attributes.len() as u16 - 1);
 
-
-        let window_start_x = area.x;
-        let window_start_y = area.y;
-        let attributes_area;
-        // To account for the enter button
-        if data.view_mode == ViewMode::CREATION {
-            _attribute_start -= 1;
-            // When creating a character, we have both a main window "Character Creation"
-            // And an inner attributes window
-            // We also center the attributes window
-            let target_area = Rect::new(window_start_x + 1, window_start_y + 1, 50, 10);
-            let available_area = Rect::new(window_start_x + 1, window_start_y + 1, area.width - 2, area.height - 2);
-            let resolution = Resolution::new(target_area.width, target_area.height);
-            let attributes_area_result = center_area(target_area, available_area, resolution);
-            // TODO error handling if center_area fails?
-            // error!("{}", attributes_area_result.err().unwrap())
-            attributes_area = attributes_area_result.unwrap();
-            data.attributes_area = attributes_area;
-            attributes_block.render(attributes_area.to_rect(), buf);
-        } else {
-            attributes_area = Area::new(Position::new(window_start_x, window_start_y), area.width, area.height);
-        }
-
-        window_block.render(area, buf);
+        attributes_block.render(attributes_rect, buf);
+        info_block.render(info_rect, buf);
 
         let widgets = data.widget_list.widgets.clone();
         let widget_count = widgets.len();
@@ -478,9 +464,9 @@ impl StatefulWidget for CharacterDetailsWidget {
             let mut y_offset = 1;
             for widget in widgets {
                 let widget_area = Rect::new(
-                    attributes_area.start_position.x + x_offset,
-                    attributes_area.start_position.y + y_offset,
-                    attributes_area.width.clone() / 2,
+                    attributes_rect.x + x_offset,
+                    attributes_rect.y + y_offset,
+                    attributes_rect.width.clone() / 2,
                     1
                 );
 

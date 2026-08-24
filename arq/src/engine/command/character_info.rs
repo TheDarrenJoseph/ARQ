@@ -571,7 +571,7 @@ fn build_container_widget_data(container: Container, ui_areas: UIAreas, containe
 
     ContainerWidgetData {
         container: container.clone(),
-        ui_area: widget_ui_area,
+        ui_area_override: None,
         item_list_selection,
         usage_commands: commands,
         event_sender: container_event_sender

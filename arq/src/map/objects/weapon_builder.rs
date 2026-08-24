@@ -159,7 +159,7 @@ mod tests {
         // WHEN we call to build the item
         let weapon = builder.build();
 
-        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.item_type);
+        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.get_type().clone());
         assert_eq!("Steel Dagger", weapon.get_name());
         // Weight in Kilograms
         assert_eq!(0.33024, weapon.weight);
@@ -174,7 +174,7 @@ mod tests {
         // WHEN we call to build the item
         let weapon = builder.build();
 
-        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.item_type);
+        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.get_type().clone());
         assert_eq!("Steel Arming Sword", weapon.get_name());
         // Weight in Kilograms
         assert_eq!(1.3968, weapon.weight);
@@ -189,7 +189,7 @@ mod tests {
         // WHEN we call to build the item
         let weapon = builder.build();
 
-        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.item_type);
+        assert_eq!(ItemType::WEAPON(Weapon { damage: 30}), weapon.get_type().clone());
         assert_eq!("Steel Longsword", weapon.get_name());
         // Weight in Kilograms
         assert_eq!(1.5840001, weapon.weight);
