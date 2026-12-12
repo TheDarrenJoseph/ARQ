@@ -12,7 +12,7 @@ use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use std::io;
-use log::info;
+use log::{debug, info};
 use termion::event::Key;
 use termion::input::TermRead;
 use crate::widget::stateful::map_widget::MapWidget;
@@ -262,29 +262,16 @@ impl Draw for UI {
     fn draw_info(&mut self, frame: &mut ratatui::Frame<'_>) {
         self.render(None, Map(), frame);
 
-        let dev_spans = vec!(Span::raw("Made by Darren Joseph. Written in Rust."));
-        let spans = vec![Line::from(dev_spans),
-                         Line::from(Span::raw("--- Credits ---")),
-                         Line::from(Span::raw("Background music:")),
-                         Line::from(Span::raw("Tavern Loop One by Alexander Nakarada | https://www.serpentsoundstudios.com")),
-                         Line::from(Span::raw("Music promoted by https://www.free-stock-music.com")),
-                         Line::from(Span::raw("Attribution 4.0 International (CC BY 4.0)")),
-                         Line::from(Span::raw("https://creativecommons.org/licenses/by/4.0/")),
-                         Line::from(Span::raw("")),
-                         Line::from(Span::raw("Celtic Ambiance by Alexander Nakarada (www.creatorchords.com)")),
-                         Line::from(Span::raw("Licensed under Creative Commons BY Attribution 4.0 License")),
-                         Line::from(Span::raw("https://creativecommons.org/licenses/by/4.0/")),
-        ];
-
-        let spans_len = spans.len() as u16;
-        let paragraph = Paragraph::new(spans)
+        let credit_lines = build_credits();
+        let credit_lines_length = credit_lines.len() as u16;
+        let paragraph = Paragraph::new(credit_lines)
             .block(Block::default().borders(Borders::NONE))
             .style(Style::default().fg(Color::White).bg(Color::Black))
             .alignment(Alignment::Left)
             .wrap(Wrap { trim: true });
 
         let frame_size = frame.size();
-        let paragraph_size = Rect::new(4, 4, frame_size.width - 4, spans_len + 4);
+        let paragraph_size = Rect::new(4, 4, frame_size.width - 4, credit_lines_length + 4);
         frame.render_widget(paragraph, paragraph_size);
     }
 
@@ -361,7 +348,7 @@ impl Draw for UI {
                             .get_area(UI_AREA_NAME_CONSOLE).unwrap()
                             .area;
 
-                        info!("[ui] Rendering ContainerChoice widget");
+                        debug!("[ui] Rendering ContainerChoice widget");
                         frame.render_stateful_widget(console_input_state.clone(), console_area.to_rect(), console_input_state);
                         // Stop here so we don't waste time drawing more widgets that will be hidden
                         return;
@@ -384,7 +371,7 @@ impl Draw for UI {
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::ContainerChoice(container_choice_widget) => {
                         if let Some(ccd) = &mut widget_data.container_choice_data {
-                            info!("[ui] Rendering ContainerChoice widget");
+                            debug!("[ui] Rendering ContainerChoice widget");
                             frame.render_stateful_widget(container_choice_widget.clone(), frame.size(), ccd);
                             // Stop here so we don't waste time drawing more widgets that will be hidden
                             return;
@@ -393,7 +380,7 @@ impl Draw for UI {
                     StatefulWidgetType::Container(container_widget) => {
                         // If the data belongs to this widget, render it
                         if container_widget.container_id == widget_data_container_id {
-                            info!("[ui] Rendering current ContainerWidget");
+                            debug!("[ui] Rendering current ContainerWidget");
                             frame.render_stateful_widget(container_widget.clone(), frame.size(), container_widget_data);
                         }
                     }
@@ -416,7 +403,7 @@ impl Draw for UI {
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::ContainerChoice(container_choice_widget) => {
                         if let Some(ccd) = &mut widget_data.current_containers_data.container_choice_data {
-                            info!("[ui] Rendering ContainerChoice widget");
+                            debug!("[ui] Rendering ContainerChoice widget");
                             frame.render_stateful_widget(container_choice_widget.clone(), frame.size(), ccd);
                         }
                     },
@@ -430,4 +417,18 @@ impl Draw for UI {
 
 }
 
-
+fn build_credits() -> Vec<Line<'static>> {
+   vec![
+        Line::from(Span::raw("Made by Darren Joseph. Written in Rust.")),
+        Line::from(Span::raw("--- Credits ---")),
+        Line::from(Span::raw("Background music:")),
+        Line::from(Span::raw("Tavern Loop One by Alexander Nakarada | https://www.serpentsoundstudios.com")),
+        Line::from(Span::raw("Music promoted by https://www.free-stock-music.com")),
+        Line::from(Span::raw("Attribution 4.0 International (CC BY 4.0)")),
+        Line::from(Span::raw("https://creativecommons.org/licenses/by/4.0/")),
+        Line::from(Span::raw("")),
+        Line::from(Span::raw("Celtic Ambiance by Alexander Nakarada (www.creatorchords.com)")),
+        Line::from(Span::raw("Licensed under Creative Commons BY Attribution 4.0 License")),
+        Line::from(Span::raw("https://creativecommons.org/licenses/by/4.0/")),
+    ]
+}
