@@ -92,7 +92,8 @@ impl Equipment {
     }
 
     pub fn is_slot_filled(&self, slot: EquipmentSlot) -> bool {
-        self.slots.get(&slot).is_some()
+        let slot = self.slots.get(&slot);
+        slot.is_some_and(|o| o.is_some())
     }
 
     pub fn equip(&mut self, container_item : Container, slot: EquipmentSlot) -> Result<(), ErrorWrapper> {
@@ -201,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    pub fn test_equip() {
+    pub fn test_equip_primary() {
         // GIVEN an equipment
         let mut equipment = Equipment::new();
         let weapon = build_test_weapon();

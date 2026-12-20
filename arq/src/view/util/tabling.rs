@@ -61,14 +61,13 @@ fn test_build_headings() {
     let headings = build_headings(columns);
 
     // THEN we expect it to render to the buffer as expected
-    let area = Rect { x: 0, y: 0, height: 1, width: total_colum_width as u16 };
-    let _cell_buffer : Vec<Cell> = Vec::new();
-    let mut buffer = Buffer::empty(area.clone());
-    headings.render(area, &mut buffer);
     let expected_header_text = "NAME        WEIGHT (Kg) VALUE       ";
     // Make sure we're accounting for the total column width in our expected buffer
     assert_eq!(total_colum_width as usize, expected_header_text.len());
-    let expected_buffer = Buffer::with_lines(vec![expected_header_text]);
-    
-    assert_eq!(buffer, expected_buffer);
+    let area = Rect { x: 0, y: 0, height: 1, width: total_colum_width as u16 };
+    let mut buffer = Buffer::empty(area);
+    headings.render(area, &mut buffer);
+
+    let actual_text: String = buffer.content.iter().map(|cell| cell.symbol()).collect();
+    assert_eq!(actual_text, expected_header_text);
 }

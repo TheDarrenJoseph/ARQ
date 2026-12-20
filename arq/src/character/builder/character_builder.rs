@@ -213,7 +213,14 @@ mod tests {
         assert_eq!(62, inventory.get_contents().len());
 
         let equipment = character.get_equipment_mut();
-        assert_eq!(1, equipment.get_slots().len());
+        // 6 slots:
+        // 1. HEAD
+        // 2. TORSO
+        // 3. LEGS
+        // 4. FEET
+        // 5. PRIMARY
+        // 6. SECONDARY
+        assert_eq!(6, equipment.get_slots().len());
 
         let primary_weapon = equipment.get_item(PRIMARY).unwrap();
         assert_eq!("Steel Arming Sword", primary_weapon.get_name());
@@ -249,7 +256,14 @@ mod tests {
         assert_eq!(1, inventory.get_contents().len());
 
         let equipment = character.get_equipment_mut();
-        assert_eq!(1, equipment.get_slots().len());
+        // 6 slots:
+        // 1. HEAD
+        // 2. TORSO
+        // 3. LEGS
+        // 4. FEET
+        // 5. PRIMARY
+        // 6. SECONDARY
+        assert_eq!(6, equipment.get_slots().len());
 
         let primary_weapon = equipment.get_item(PRIMARY).unwrap();
         assert_eq!("Iron Dagger", primary_weapon.get_name());
