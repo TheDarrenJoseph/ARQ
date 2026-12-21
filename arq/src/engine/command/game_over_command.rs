@@ -1,27 +1,27 @@
-use crate::error::errors::ErrorWrapper;
-use ratatui::layout::{Alignment, Rect};
-use ratatui::style::Style;
-use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
+/*
+   Triggers the "Game Over" screen for when you die/escape the dungeon
+*/
 use ratatui::CompletedFrame;
+use ratatui::layout::{Alignment, Rect};
+use ratatui::prelude::Style;
+use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use termion::event::Key;
-
+use crate::ErrorWrapper;
+use crate::engine::command::command::Command;
+use crate::engine::command::game_over_command::GameOverChoice::{EXIT, RESTART};
+use crate::engine::command::menu_command::MenuCommand;
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::ui::UI;
-use crate::view::game_over_view::GameOverChoice::{EXIT, RESTART};
-use crate::view::{resolve_input, GenericInputResult, InputHandler, InputResult, View};
+use crate::ui::ui::{MenuChoice, UI};
+use crate::view::{resolve_input, GenericInputResult, InputResult};
+use crate::widget::{Focusable, StatefulWidgetType};
 use crate::widget::stateful::button_widget::{build_button, ButtonWidget};
 use crate::widget::widgets::WidgetList;
-use crate::widget::{Focusable, StatefulWidgetType};
 
-/*
-    This View handles the "Game Over" screen for when you die/escape the dungeon
- */
-pub struct GameOver<'a, B : ratatui::backend::Backend> {
-    pub message : String,
-    pub ui : &'a mut UI,
-    pub terminal_manager : &'a mut TerminalManager<B>,
-    pub widgets: WidgetList
+pub struct GameOverCommand<'a, B: 'static + ratatui::backend::Backend> {
+    message: String,
+    terminal_manager: &'a mut TerminalManager<B>,
+    widget_list: WidgetList,
 }
 
 pub enum GameOverChoice {
@@ -29,21 +29,11 @@ pub enum GameOverChoice {
     EXIT
 }
 
-pub fn build_game_over_menu<'a, B : ratatui::backend::Backend>(message: String, ui: &'a mut UI, terminal_manager: &'a mut TerminalManager<B>) -> GameOver<'a, B> {
-    GameOver { message, ui, terminal_manager, widgets:
-    WidgetList { widget_index: Some(0), widgets :
-        vec![ build_button(7, String::from("Restart")),
-              build_button(7, String::from("Exit"))
-        ]
-    }
-    }
-}
-
-impl <'b, B : ratatui::backend::Backend> View<GameOverChoice> for GameOver<'_, B>  {
-    fn begin(&mut self)  -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
+impl<B: ratatui::backend::Backend + Send> Command<InputResult<GameOverChoice>> for GameOverCommand<'_, B> {
+    async fn execute(&mut self) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
         // Select the first widget
-        if self.widgets.widgets.len() > 0 {
-            self.widgets.widgets[0].focus();
+        if self.widget_list.widgets.len() > 0 {
+            self.widget_list.widgets[0].focus();
         }
 
         self.terminal_manager.terminal.clear()?;
@@ -55,6 +45,27 @@ impl <'b, B : ratatui::backend::Backend> View<GameOverChoice> for GameOver<'_, B
         }
         return Ok(input_result);
     }
+}
+
+impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
+    pub fn new(
+        message: String,
+        terminal_manager: &'a mut TerminalManager<B>,
+    ) -> GameOverCommand<'a, B> {
+        let widget_list = WidgetList {
+            widget_index: Some(0),
+            widgets: vec![
+                build_button(7, String::from("Restart")),
+                build_button(7, String::from("Exit")),
+            ],
+        };
+
+        GameOverCommand {
+            message,
+            terminal_manager,
+            widget_list
+        }
+    }
 
     fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
         let paragraph = Paragraph::new(self.message.clone())
@@ -62,7 +73,7 @@ impl <'b, B : ratatui::backend::Backend> View<GameOverChoice> for GameOver<'_, B
             .style(Style::default()).alignment(Alignment::Center).wrap(Wrap { trim: true });
 
         let terminal = &mut self.terminal_manager.terminal;
-        let widgets = &self.widgets;
+        let widgets = &self.widget_list;
         return Ok(terminal.draw(|frame| {
             let frame_size = frame.size();
             let mut half_width = frame_size.width.clone() / 2;
@@ -91,14 +102,12 @@ impl <'b, B : ratatui::backend::Backend> View<GameOverChoice> for GameOver<'_, B
             }
         })?);
     }
-}
 
-impl <B : ratatui::backend::Backend> InputHandler<GameOverChoice> for GameOver<'_, B> {
     fn handle_input(&mut self, input: Option<Key>) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
         let mut target_widget = None;
-        match self.widgets.widget_index {
+        match self.widget_list.widget_index {
             Some(idx) => {
-                target_widget = Some(&mut self.widgets.widgets[idx as usize]);
+                target_widget = Some(&mut self.widget_list.widgets[idx as usize]);
             },
             None => {}
         }
@@ -106,10 +115,10 @@ impl <B : ratatui::backend::Backend> InputHandler<GameOverChoice> for GameOver<'
         let key = resolve_input(input)?;
         match key {
             Key::Down => {
-                self.widgets.next_widget();
+                self.widget_list.next_widget();
             },
             Key::Up => {
-                self.widgets.previous_widget();
+                self.widget_list.previous_widget();
             },
             crate::global_flags::ENTER_KEY => {
                 match target_widget {

@@ -50,7 +50,7 @@ pub struct CharacterInfoCommand<'a, B: 'static + ratatui::backend::Backend> {
 }
 
 impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> {
-    async fn start(&mut self) -> Result<(), ErrorWrapper> {
+    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         log::info!("Player opening Character Info Screen.");
 
         // Build the CharacterInfoWidgetData and return the required event channels for communicating

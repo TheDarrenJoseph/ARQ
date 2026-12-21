@@ -1,5 +1,6 @@
 extern crate core;
 
+use crate::engine::command::game_over_command::GameOverChoice;
 use std::io;
 use log::info;
 use ratatui::backend::CrosstermBackend;
@@ -10,7 +11,6 @@ use crate::engine::game_engine::{build_game_engine, GameEngine};
 use crate::error::errors::ErrorWrapper;
 use crate::ui::ui::MenuChoice;
 use crate::ui::ui::MenuChoice::PlayOrResume;
-use crate::view::game_over_view::GameOverChoice;
 
 mod global_flags;
 mod error;

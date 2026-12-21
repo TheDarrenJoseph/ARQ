@@ -24,7 +24,7 @@ pub struct CombatCommand<'a, B: 'static + ratatui::backend::Backend> {
 
 
 impl <B: ratatui::backend::Backend> Command<()> for CombatCommand<'_, B> {
-    async fn start(&mut self) -> Result<(), ErrorWrapper> {
+    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         ui.show_console();
         self.terminal_manager.clear_screen().expect("Screen should have been cleared");

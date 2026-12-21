@@ -1,7 +1,7 @@
 use crate::engine::game_engine::GameEngine;
 use crate::error::errors::{ErrorType, ErrorWrapper};
-use crate::view::game_over_view::GameOverChoice;
 use log::error;
+use crate::engine::command::game_over_command::GameOverChoice;
 
 pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<GameOverChoice>, ErrorWrapper> {
     let game_over_result = engine.player_turn().await;

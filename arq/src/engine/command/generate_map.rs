@@ -99,7 +99,7 @@ pub struct GenerateMapResult {
 
 impl<B: ratatui::backend::Backend> Command<Map> for GenerateMapCommand<'_, B> {
 
-    async fn start(&mut self) -> Result<Map, ErrorWrapper> {
+    async fn execute(&mut self) -> Result<Map, ErrorWrapper> {
         let map_result_wrapper = self.generate_map().await?;
 
         let progress_rx = map_result_wrapper.progress_rx;

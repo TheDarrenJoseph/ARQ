@@ -24,7 +24,6 @@ use crate::ui::ui::{MenuChoice, UI};
 use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
-use crate::view::game_over_view::GameOverChoice;
 use crate::widget::stateful::form_widget::{FormWidget, FormWidgetData};
 use crate::widget::widgets::{build_settings_widgets, WidgetList};
 
@@ -38,7 +37,7 @@ pub struct MenuCommand<'a, B: 'static + ratatui::backend::Backend> {
 }
 
 impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCommand<'_, B> {
-    async fn start(&mut self) ->  Result<Option<MenuChoice>, ErrorWrapper> {
+    async fn execute(&mut self) ->  Result<Option<MenuChoice>, ErrorWrapper> {
         self.engine.update_from_settings().expect("Failed to update from settings");
         let game_running= self.engine.is_game_running();
         self.engine.ui_wrapper.clear_screen()?;

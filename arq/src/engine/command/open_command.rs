@@ -65,7 +65,7 @@ fn world_container_default_usage_commands() -> Vec<UsageCommand> {
 
 impl<B: ratatui::backend::Backend> Command<()> for OpenCommandNew<'_, B> {
 
-    async fn start(&mut self) -> Result<(), ErrorWrapper> {
+    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         // Use the existing map UI and update the console prompt to ask what to open
         let input_result = self.prompt(
             "What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string()

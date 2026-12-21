@@ -8,7 +8,7 @@ use crate::ui::bindings::action_bindings::PlayerAction;
  that take control of I/O and UI rendering for their lifespan
  */
 pub trait Command<T> {
-    async fn start(&mut self) -> Result<T, ErrorWrapper>;
+    async fn execute(&mut self) -> Result<T, ErrorWrapper>;
 }
 
 /*

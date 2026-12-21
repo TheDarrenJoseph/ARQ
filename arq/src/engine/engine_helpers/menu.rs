@@ -12,7 +12,6 @@ use crate::error::errors::ErrorWrapper;
 use crate::menu;
 use crate::settings::Settings;
 use crate::ui::ui::MenuChoice;
-use crate::view::game_over_view::GameOverChoice;
 use crate::view::View;
 use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::{build_settings_widgets, WidgetList};
@@ -25,7 +24,7 @@ pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut Game
     let is_game_running = engine.is_game_running();
     let mut command = MenuCommand { engine, menu: menu::build_start_menu(is_game_running) };
 
-    if let Some(smc) = command.start().await? {
+    if let Some(smc) = command.execute().await? {
         engine.ui_wrapper.ui.show_console();
         engine.ui_wrapper.clear_screen()?;
         return Ok(Some(smc));

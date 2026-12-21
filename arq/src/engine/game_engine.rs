@@ -1,3 +1,4 @@
+use crate::engine::command::game_over_command::{GameOverChoice, GameOverCommand};
 use crate::engine::command::combat_command::CombatCommand;
 use crate::character::battle::Battle;
 use crate::character::builder::character_builder::{build_dev_player_inventory, CharacterBuilder, CharacterPattern};
@@ -27,7 +28,6 @@ use crate::ui::resolution::Resolution;
 use crate::ui::ui::{build_ui, get_input_key, MenuChoice};
 use crate::ui::ui_wrapper::UIWrapper;
 use crate::view::dialog_view::DialogView;
-use crate::view::game_over_view::{build_game_over_menu, GameOverChoice};
 use crate::view::View;
 use crate::widget::standard::character_stat_line::CharacterStatLineWidget;
 use crate::widget::standard::usage_line::UsageLineWidget;
@@ -40,7 +40,9 @@ use termion::event::Key;
 use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
+use crate::widget::stateful::button_widget::build_button;
 use crate::widget::stateful::console_input_widget::ConsoleInputState;
+use crate::widget::widgets::WidgetList;
 
 pub struct GameEngine<B: 'static + Backend>  {
     pub ui_wrapper : UIWrapper<B>,
@@ -179,7 +181,7 @@ impl <B : Backend + Send> GameEngine<B> {
             terminal_manager: &mut self.ui_wrapper.terminal_manager
         };
 
-        return generate_map_command.start().await;
+        return generate_map_command.execute().await;
     }
 
     async fn initialise(&mut self) -> Result<(), ErrorWrapper> {
@@ -322,14 +324,14 @@ impl <B : Backend + Send> GameEngine<B> {
         return PlayerMovementResult { must_generate_map: false, level_change: None };
     }
 
-    fn handle_game_over(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    async fn handle_game_over(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper> {
         let player_score = self.levels.get_level_mut().characters.get_player_mut().unwrap().get_inventory_mut().get_loot_value();
-
-        let mut menu = build_game_over_menu(
+        let mut game_over_command = GameOverCommand::new(
             format!("You left the dungeon.\nLoot Total: {}", player_score),
-            &mut self.ui_wrapper.ui,
-            &mut self.ui_wrapper.terminal_manager);
-        let result = menu.begin()?;
+            &mut self.ui_wrapper.terminal_manager
+        );
+
+        let result = game_over_command.execute().await?;
         if let Some(game_over_choice) = result.view_specific_result {
             return Ok(Some(game_over_choice));
         }
@@ -356,7 +358,7 @@ impl <B : Backend + Send> GameEngine<B> {
                             respawn_player(self, level_change);
                         },
                         LevelChangeResult::OutOfDungeon => {
-                           return self.handle_game_over();
+                           return self.handle_game_over().await;
                         }
                     }
                 }
@@ -433,7 +435,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,
                     battle
                 };
-                command.start().await?;
+                command.execute().await?;
                 Ok(None)
             },
             PlayerAction::ShowCharacterInfo => {
@@ -444,7 +446,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     widget_data: None,
                     container_widget_commands: None,
                 };
-                command.start().await?;
+                command.execute().await?;
                 
                 if let Some(key) = input {
                     let key_bindings = &mut self.settings.key_bindings.command_specific_key_bindings.inventory_key_bindings;
@@ -462,7 +464,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,
                     bindings: key_bindings.clone()
                 };
-                command.start().await?;
+                command.execute().await?;
                 
                 if let Some(key) = input {
                     let bindings = key_bindings.get_bindings();
@@ -483,7 +485,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     key_bindings: key_bindings.clone(),
                     containers_data: CurrentContainersData::new()
                 };
-                match command.start().await {
+                match command.execute().await {
                     Result::Ok(..) => {
                         return Ok(None);
                     },
