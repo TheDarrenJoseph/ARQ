@@ -8,7 +8,7 @@ use crate::map::map_view_areas::MapViewAreas;
 use crate::map::objects::container::Container;
 use crate::map::position::Position;
 use crate::map::Map;
-use crate::view::util::cell_builder::CellBuilder;
+use crate::widget::util::cell_builder::CellBuilder;
 
 #[derive(Clone)]
 #[derive(Debug)]

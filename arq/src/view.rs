@@ -13,7 +13,6 @@ pub use crate::ui::resolution::MIN_RESOLUTION;
 use crate::ui::ui::get_input_key;
 use crate::ui::ui_util::{build_paragraph_multi, check_display_size};
 
-pub mod util;
 pub mod map_view;
 pub mod dialog_view;
 

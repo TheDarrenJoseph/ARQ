@@ -16,6 +16,7 @@ pub mod widgets;
 
 pub mod standard;
 pub mod stateful;
+pub mod util;
 
 pub fn build_buffer(length: i8, input: String) -> String {
     let mut buffer = String::from("");

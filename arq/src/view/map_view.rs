@@ -12,7 +12,7 @@ use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::UI;
-use crate::view::util::cell_builder::CellBuilder;
+use crate::widget::util::cell_builder::CellBuilder;
 use crate::view::{verify_display_size, GenericInputResult, InputHandler, InputResult, View};
 use crate::widget::stateful::map_widget::MapWidget;
 use crate::widget::StatefulWidgetType;
