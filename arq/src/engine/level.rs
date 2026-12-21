@@ -145,6 +145,10 @@ impl Level {
         }
     }
 
+    pub(crate) fn get_player_position(&mut self) -> Option<Position> {
+        Some(self.characters.get_player_mut().unwrap().get_global_position().clone())
+    }
+
     pub fn find_player_side_position(&mut self, side: Side) -> Option<Position> {
         let position = self.characters.get_player_mut().unwrap().get_global_position().clone();
         let mut side_position = None;

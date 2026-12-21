@@ -66,24 +66,22 @@ fn world_container_default_usage_commands() -> Vec<UsageCommand> {
 impl<B: ratatui::backend::Backend> Command<()> for OpenCommandNew<'_, B> {
 
     async fn start(&mut self) -> Result<(), ErrorWrapper> {
-        let input_result = self.initial_prompt();
+        // Use the existing map UI and update the console prompt to ask what to open
+        let input_result = self.prompt(
+            "What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string()
+        );
         if input_result.is_ok() {
-
-            let input_maybe = input_result.unwrap();
-            let side = map_open_input_to_side(input_maybe);
-            if side.is_some() {
-                if let Some(p) = self.level.find_adjacent_player_position(side) {
-                    log::info!("Player opening at map position: {}, {}", &p.x, &p.y);
-                    self.re_render()?;
-
-                    let to_open : Option<Container> = self.find_container(p);
-                    if let Some(c) = to_open {
-                        self.ui.clear_console_buffer();
-                        self.re_render()?;
-                        log::info!("Player opening container of type {:?} and length: {}", c.container_type, c.get_total_count());
-                        return self.open_container(p.clone(), &c).await;
-                    } else {
-                        return ErrorWrapper::internal_result(NOTHING_ERROR.to_string())
+            if let Some(input) = input_result.unwrap() {
+                let side = map_open_input_to_side(input);
+                if side.is_some() {
+                    if let Some(p) = self.level.find_adjacent_player_position(side) {
+                        return self.open_container_at_pos(p).await
+                    }
+                } else {
+                    // Current position
+                    let player_pos = self.level.get_player_position();
+                    if let Some(p) = player_pos {
+                        return self.open_container_at_pos(p).await
                     }
                 }
             }
@@ -112,8 +110,8 @@ impl <B: ratatui::backend::Backend> OpenCommandNew<'_, B> {
         }
     }
     
-    fn initial_prompt(&mut self) -> Result<Option<OpenInput>, ErrorWrapper> {
-        self.ui.set_console_buffer("What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
+    fn prompt(&mut self, prompt_text: String) -> Result<Option<OpenInput>, ErrorWrapper> {
+        self.ui.set_console_buffer(prompt_text);
         self.re_render()?;
         
         let mut input_resolver = self.get_input_resolver();
@@ -211,6 +209,30 @@ impl <B: ratatui::backend::Backend> OpenCommandNew<'_, B> {
         OpenCommandChannels {
             container_event_receiver,
             child_container_sender
+        }
+    }
+
+    async fn open_container_at_pos(&mut self, position: Position) -> Result<(), ErrorWrapper> {
+        self.re_render()?;
+
+        let to_open : Option<Container> = self.find_container(position);
+        if let Some(c) = to_open {
+            // Once we have a container, we can open it
+            // (start rendering the required container widgets for interacting with it)
+            self.ui.clear_console_buffer();
+            // self.re_render()?;
+            log::info!(
+                "Player opening container of type {:?} and length: {} at map position: [{}, {}]",
+             c.container_type, c.get_total_count(),
+             &position.x,
+             &position.y
+            );
+            return self.open_container(position.clone(), &c).await;
+        } else {
+            let _ = self.prompt(
+                "There's nothing to open there".to_string()
+            );
+            return ErrorWrapper::internal_result(NOTHING_ERROR.to_string())
         }
     }
 

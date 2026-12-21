@@ -22,12 +22,6 @@ pub struct CombatCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub battle: Battle
 }
 
-#[derive(Clone)]
-pub struct CombatCallbackData {
-    pub choice: CombatTurnChoiceEventType,
-    pub result: Option<CombatResult>
-}
-
 
 impl <B: ratatui::backend::Backend> Command<()> for CombatCommand<'_, B> {
     async fn start(&mut self) -> Result<(), ErrorWrapper> {
@@ -49,38 +43,13 @@ impl <B: ratatui::backend::Backend> Command<()> for CombatCommand<'_, B> {
 
         // Input / Output loop
         while self.battle.in_progress {
-
             self.re_render().expect("Combat UI should have been drawn.");
-
-            // let input_result = self.handle_input(None).unwrap();
-            // if input_result.generic_input_result.done {
-            //     return Ok(self.build_done_result());
-            // }
-
-            // TODO get battle action
-            // callback w/ action to trigger processing
-            // Show action results
         }
-        // TODO
-        //return Ok(self.build_done_result());
         return Ok(())
     }
 }
 
 impl <B: ratatui::backend::Backend> CombatCommand<'_, B> {
-    // TODO Keep or remove?
-    //    fn build_done_result(&self) -> InputResult<Battle> {
-    //         InputResult { generic_input_result: GenericInputResult { done: true, requires_view_refresh: false }, view_specific_result: Some(self.battle.clone())}
-    //     }
-    //
-    //     fn build_input_done_result(&self) -> InputResult<bool> {
-    //         InputResult { generic_input_result: GenericInputResult { done: true, requires_view_refresh: false }, view_specific_result: None}
-    //     }
-    //
-    //     fn build_input_not_done_result(&self) -> InputResult<bool> {
-    //         InputResult { generic_input_result: GenericInputResult { done: false, requires_view_refresh: false }, view_specific_result: None}
-    //     }
-
     pub fn new<'a>(ui: &'a mut UI, terminal_manager: &'a mut TerminalManager<B>, level: &'a mut Level, battle: Battle) -> CombatCommand<'a, B> {
         CombatCommand { level: level, ui, terminal_manager, battle }
     }

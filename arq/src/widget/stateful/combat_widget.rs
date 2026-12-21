@@ -155,7 +155,6 @@ impl StatefulWidget for CombatWidget {
             .borders(Borders::LEFT);
         right_side_block.render(right_side_area.to_rect(), buf);
 
-        // Player equipment area is the area within the left side window, adjust to fit
         let mut enemy_equipment_area = right_side_area.to_rect().clone();
         enemy_equipment_area.x += 1;
         enemy_equipment_area.y += 1;
