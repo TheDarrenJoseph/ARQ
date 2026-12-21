@@ -57,6 +57,8 @@ impl MultiStepProgress {
     }
 
     pub fn get_progress_percentage(&self) -> usize {
-        (100 / self.steps.len()) * (self.current_step_index+1)
+        let step_number = (self.current_step_index+1);
+        let progress_percentage = (100 * step_number )/ self.steps.len();
+        progress_percentage
     }
 }

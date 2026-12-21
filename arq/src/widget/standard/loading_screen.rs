@@ -14,6 +14,7 @@ use std::convert::TryInto;
 #[derive(Eq)]
 #[derive(PartialEq)]
 pub struct LoadingScreenWidget {
+    pub title: String,
     pub progress: MultiStepProgress
 }
 
@@ -23,14 +24,14 @@ impl LoadingScreenWidget {
         let progress = &self.progress;
         let step_number =  progress.get_current_step_number();
         let current_step: &Step = progress.get_current_step_value().unwrap();
-        let step_name = current_step.description.clone();
+        let step_name = &current_step.description;
         let step_count = progress.step_count();
         let progress_percentage = progress.get_progress_percentage();
         let label = format!("{}/{} : {}", step_number, step_count, step_name);
 
         return Gauge::default()
             .block(Block::default()
-                .title("Map Generation"))
+                .title(self.title.clone()))
             .label(label)
             .style(Style::default().fg(Color::White).bg(Color::Black))
             .gauge_style(Style::default().fg(Color::White).bg(Color::Black))

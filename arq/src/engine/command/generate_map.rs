@@ -15,6 +15,7 @@ use std::io;
 use termion::input::TermRead;
 use tokio::join;
 use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::task::spawn_blocking;
 
 pub struct GenerateMapCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub levels: &'a mut Levels,
@@ -37,6 +38,7 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
 
         let current_progress = map_generator.progress.clone();
         let loading_screen_widget = LoadingScreenWidget {
+            title: String::from("Map Generation"),
             progress: current_progress.clone()
         };
         // Step 2 -- Register the loading screen widget for Map Generation with the UI
@@ -46,9 +48,6 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
                 loading_screen_widget
             )
         );
-
-        // Step 2 -- Lock into loop for generation / progress checking
-        progress_tx.send(current_progress.clone()).expect("Map generator progress should have been sent to the tx channel!");
 
         return Ok(
             GenerateMapResult {
@@ -71,10 +70,16 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
                 match widget_type {
                     StandardWidgetType::LoadingScreen(loading_screen_widget) => {
                         // Keep updating the loading screen widget progress
-                        let current_progress = progress_rx.recv().await.unwrap();
-                        info!("Current map generation progress: {}/{}", current_progress.get_current_step_number(), current_progress.step_count() - 1);
-                        loading_screen_widget.progress = current_progress;
-                        done = loading_screen_widget.progress.is_done();
+                        let current_progress_result = progress_rx.recv().await;
+                        if let Some(progress) = current_progress_result {
+                            info!("Current map generation progress: {}/{}", progress.get_current_step_number(), progress.step_count());
+                            loading_screen_widget.progress = progress;
+                            done = loading_screen_widget.progress.is_done();
+                        } else {
+                            // Break out if we stop receiving progress
+                            break;
+                        }
+
                     }
                     _ => {}
                 }
@@ -98,14 +103,17 @@ impl<B: ratatui::backend::Backend> Command<Map> for GenerateMapCommand<'_, B> {
         let map_result_wrapper = self.generate_map().await?;
 
         let progress_rx = map_result_wrapper.progress_rx;
-        let mut map_generator = map_result_wrapper.map_generator.clone();
+        let mut map_generator = map_result_wrapper.map_generator;
 
-        let map_task = map_generator.generate();
+        let map_task_handle = spawn_blocking(|| {
+            map_generator.generate();
+            map_generator
+        });
 
         let progress_task = self.handle_progress(progress_rx);
 
-        let done = join!(progress_task, map_task);
-        let done_generator = done.1;
+        let done = join!(progress_task, map_task_handle);
+        let done_generator = done.1.unwrap();
 
         // Update the RNG to avoid it remaining in initial state
         self.levels.rng = done_generator.rng.clone();

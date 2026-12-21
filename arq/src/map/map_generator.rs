@@ -163,14 +163,12 @@ impl MapGenerator {
     }
 
     fn send_progress(&mut self) {
-        info!("Sending progress {}/{}", self.progress.get_current_step_number(), self.progress.step_count() - 1);
+        info!("Sending progress {}/{}", self.progress.get_current_step_number(), self.progress.step_count());
         self.tx.send(self.progress.clone()).expect("Progress should have been send to the tx channel");
     }
 
-    pub async fn generate(&mut self) -> &mut MapGenerator {
-
+    pub fn generate(&mut self) -> &mut MapGenerator {
         // 1. mapgen
-        self.progress.next_step();
         self.send_progress();
         self.build_map();
 
@@ -577,7 +575,7 @@ mod tests {
 
         let (tx, _rx) = unbounded_channel();
         let mut generator = build_generator(rng, map_area, tx);
-        generator.generate().await.map.clone()
+        generator.generate().map.clone()
     }
 
     #[test]
