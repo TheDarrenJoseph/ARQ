@@ -12,6 +12,10 @@ use crate::widget::{StatefulWidgetType};
 
 #[derive(Clone)]
 #[derive(Debug)]
+pub struct DropdownInputWidget {}
+
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct DropdownInputState {
     pub selected: bool,
     pub editable: bool,
@@ -135,21 +139,21 @@ pub fn build_dropdown(name: String, editable: bool, options: Vec<String>) -> Sta
 }
 
 
-impl StatefulWidget for DropdownInputState {
+impl StatefulWidget for DropdownInputWidget {
     type State = DropdownInputState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
-        buf.set_string(area.left(), area.top(), self.name.clone(), Style::default());
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
 
         let mut index: u16 = 0;
-        let input_offset = area.left() + self.name.clone().len() as u16 + 1;
-        if self.selected {
-            if self.show_options {
-                let selected_option = self.chosen_option.clone();
-                for opt in self.options {
-                    if opt == selected_option {
+        let input_offset = area.left() + state.name.clone().len() as u16 + 1;
+        if state.selected {
+            if state.show_options {
+                let selected_option = state.chosen_option.clone();
+                for opt in state.options.iter() {
+                    if *opt == selected_option {
                         let selected_input_row = Rect::new(input_offset.clone(), area.top() + index.clone(), 12, 1);
-                        log::info!("Selecting dropdown {} row {} : {}", self.name, index, self.chosen_option.clone());
+                        log::info!("Selecting dropdown {} row {} : {}", state.name, index, state.chosen_option.clone());
                         buf.set_style(selected_input_row.clone(), Style::default().add_modifier(Modifier::UNDERLINED));
                     }
                     let x = input_offset;
@@ -162,11 +166,11 @@ impl StatefulWidget for DropdownInputState {
                 let style = Style::default()
                     .fg(Color::DarkGray)
                     .add_modifier(Modifier::REVERSED | Modifier::UNDERLINED);
-                buf.set_string(input_offset, area.top() + index.clone(), self.chosen_option.clone(), style);
+                buf.set_string(input_offset, area.top() + index.clone(), state.chosen_option.clone(), style);
             }
         } else {
             let style = Style::default();
-            buf.set_string(input_offset, area.top() + index.clone(),self.chosen_option.clone(), style);
+            buf.set_string(input_offset, area.top() + index.clone(), state.chosen_option.clone(), style);
         }
 
     }

@@ -7,6 +7,10 @@ use crate::widget::{StatefulWidgetType};
 
 #[derive(Clone)]
 #[derive(Debug)]
+pub struct ButtonWidget {}
+
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct ButtonState {
     pub selected: bool,
     length: i8,
@@ -23,13 +27,13 @@ impl ButtonState {
     }
 }
 
-impl StatefulWidget for ButtonState {
+impl StatefulWidget for ButtonWidget {
     type State = ButtonState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
-        buf.set_string(area.left(), area.top(), self.name.clone(), Style::default());
-        if self.selected {
-            buf.set_string(area.left(), area.top(), self.name.clone(), Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
+        if state.selected {
+            buf.set_string(area.left(), area.top(), state.name.clone(), Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
         }
     }
 }

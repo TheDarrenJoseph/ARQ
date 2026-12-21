@@ -9,7 +9,11 @@ use log::info;
 use ratatui::CompletedFrame;
 use ratatui::layout::Rect;
 use ratatui::widgets::ListState;
+use termion::event::Key;
+use tokio::net::unix::uid_t;
 use crate::engine::command::command::Command;
+use crate::engine::event::event::UIEventHandler;
+use crate::engine::event::ui::{TerminalEventHandler, UIEvent};
 use crate::engine::game_engine::GameEngine;
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
@@ -21,7 +25,7 @@ use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
 use crate::view::game_over_view::GameOverChoice;
-use crate::view::settings_menu_view::SettingsMenuView;
+use crate::widget::stateful::form_widget::{FormWidget, FormWidgetData};
 use crate::widget::widgets::{build_settings_widgets, WidgetList};
 
 
@@ -57,19 +61,17 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
                         info!("Showing settings..");
 
                         let widgets = build_settings_widgets(&self.engine.settings);
-                        let ui_wrapper = &mut self.engine.ui_wrapper;
-                        let mut settings_menu = SettingsMenuView {
-                            ui: &mut ui_wrapper.ui,
-                            terminal_manager: &mut ui_wrapper.terminal_manager,
-                            menu: crate::view::util::widget_menu::WidgetMenu {
-                                selected_widget: Some(0),
-                                widgets: WidgetList { widgets, widget_index: Some(0) }
+                        let mut form_widget_data = FormWidgetData {
+                            widget_list: WidgetList {
+                                widgets,
+                                widget_index: Some(0)
                             }
                         };
+                        self.show_form(&mut form_widget_data).await?;
 
-                        settings_menu.begin()?;
-                        let widgets = settings_menu.menu.widgets;
+                        let widgets = form_widget_data.widget_list;
                         crate::engine::engine_helpers::menu::handle_settings_menu_selection(&mut self.engine.settings, widgets)?;
+
                         // Ensure we're using any changes to the settings
                         self.engine.update_from_settings()?;
                     },
@@ -131,6 +133,43 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
                 //debug!("Selection changed to: {}", selection);
                 self.draw(None)?;
             }
+        }
+    }
+
+   async fn show_form(&mut self, data: &mut FormWidgetData) -> Result<(), ErrorWrapper> {
+        let terminal = &mut self.engine.ui_wrapper.terminal_manager.terminal;
+       let mut event_handler = TerminalEventHandler::new();
+       let event_thread_data = event_handler.spawn_thread();
+
+       let mut running = true;
+       loop {
+            terminal.draw(|frame| {
+                frame.render_stateful_widget(FormWidget::new(), frame.area(), data)
+            })?;
+
+           if let Some(e) = event_handler.receiver.recv().await {
+               data.handle_event(e.clone()).await;
+               match e {
+                   UIEvent::Termion(termion_event) => {
+                       match termion_event {
+                           termion::event::Event::Key(key) => {
+                               match key {
+                                   Key::Esc => {
+                                       return Ok(())
+                                   }
+                                   _ => {
+                                   }
+                               }
+                           },
+                           _ => {}
+                       }
+                   },
+                   _ => {}
+               }
+           } else {
+               info !("[menu_command] UIEvent receiver returned None!");
+               return Ok(())
+           }
         }
     }
 }

@@ -7,6 +7,10 @@ use crate::widget::{build_buffer, StatefulWidgetType};
 
 #[derive(Clone)]
 #[derive(Debug)]
+pub struct TextInputWidget {}
+
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct TextInputState {
     pub selected: bool,
     length: i8,
@@ -51,24 +55,24 @@ impl TextInputState {
 
 }
 
-impl StatefulWidget for TextInputState {
+impl StatefulWidget for TextInputWidget {
     type State = TextInputState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
 
-        let input_start_index = area.left() + self.name.len() as u16 + self.input_padding as u16;
-        let input = self.input;
+        let input_start_index = area.left() + state.name.len() as u16 + state.input_padding as u16;
+        let input = &state.input;
         let current_cursor_index = input_start_index + input.len() as u16;
-        let max_index = input_start_index + self.length as u16;
+        let max_index = input_start_index + state.length as u16;
 
-        buf.set_string(area.left(), area.top(), self.name.clone(), Style::default());
-        let input_buffer = build_buffer(self.length.clone(), input.clone());
+        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
+        let input_buffer = build_buffer(state.length.clone(), input.clone());
         buf.set_string(input_start_index, area.top(), input_buffer, Style::default().add_modifier(Modifier::REVERSED));
-        if self.selected && current_cursor_index < max_index {
+        if state.selected && current_cursor_index < max_index {
             let selected_cell = buf.get_mut(current_cursor_index as u16, area.top());
             selected_cell.set_style(Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
         } else if current_cursor_index == max_index {
-            let selected_input_row =  Rect::new(input_start_index, area.top(), self.length.clone() as u16, 1);
+            let selected_input_row =  Rect::new(input_start_index, area.top(), state.length.clone() as u16, 1);
             buf.set_style(selected_input_row, Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
         }
     }

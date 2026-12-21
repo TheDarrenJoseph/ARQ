@@ -15,7 +15,6 @@ use crate::ui::ui_util::{build_paragraph_multi, check_display_size};
 
 pub mod util;
 pub mod map_view;
-pub mod settings_menu_view;
 pub mod game_over_view;
 pub mod model;
 pub mod dialog_view;

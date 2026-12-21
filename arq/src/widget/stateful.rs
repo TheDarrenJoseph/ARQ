@@ -11,3 +11,4 @@ pub mod container_choice_widget;
 pub mod combat_widget;
 pub mod equipment_widget;
 pub mod character_details_widget;
+pub mod form_widget;

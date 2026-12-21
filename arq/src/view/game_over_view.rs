@@ -10,7 +10,7 @@ use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UI;
 use crate::view::game_over_view::GameOverChoice::{EXIT, RESTART};
 use crate::view::{resolve_input, GenericInputResult, InputHandler, InputResult, View};
-use crate::widget::stateful::button_widget::build_button;
+use crate::widget::stateful::button_widget::{build_button, ButtonWidget};
 use crate::widget::widgets::WidgetList;
 use crate::widget::{Focusable, StatefulWidgetType};
 
@@ -83,7 +83,7 @@ impl <'b, B : ratatui::backend::Backend> View<GameOverChoice> for GameOver<'_, B
                 let widget_area = Rect::new(half_width, half_height + offset.clone(), frame_size.width.clone() / 2, 1);
                 match &widget{
                     StatefulWidgetType::Button(w) => {
-                        frame.render_stateful_widget(w.clone(), widget_area, &mut w.clone());
+                        frame.render_stateful_widget(ButtonWidget{}, widget_area, &mut w.clone());
                     },
                     _ => {}
                 }

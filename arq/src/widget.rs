@@ -10,7 +10,7 @@ use crate::widget::stateful::container_widget::ContainerWidget;
 use crate::widget::stateful::dropdown_widget::DropdownInputState;
 use crate::widget::stateful::map_widget::MapWidget;
 use crate::widget::stateful::number_widget::NumberInputState;
-use crate::widget::stateful::text_widget::TextInputState;
+use crate::widget::stateful::text_widget::{TextInputState, TextInputWidget};
 use standard::loading_screen::LoadingScreenWidget;
 pub mod widgets;
 

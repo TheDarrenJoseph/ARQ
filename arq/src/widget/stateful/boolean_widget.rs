@@ -7,6 +7,10 @@ use crate::widget::{StatefulWidgetType};
 
 #[derive(Clone)]
 #[derive(Debug)]
+pub struct BooleanToggleWidget { }
+
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct BooleanState {
     pub selected: bool,
     pub value : bool,
@@ -24,18 +28,18 @@ impl BooleanState {
     }
 }
 
-impl StatefulWidget for BooleanState {
+impl StatefulWidget for BooleanToggleWidget {
     type State = BooleanState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
-        let value = if self.value {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+        let value = if state.value {
             String::from("ENABLED")
         } else {
             String::from("DISABLED")
         };
 
-        let text = format!("{} {}", self.name.clone(), value);
-        if self.selected {
+        let text = format!("{} {}", state.name.clone(), value);
+        if state.selected {
             buf.set_string(area.left(), area.top(), text , Style::default().fg(Color::Red));
         } else {
             buf.set_string(area.left(), area.top(), text, Style::default());

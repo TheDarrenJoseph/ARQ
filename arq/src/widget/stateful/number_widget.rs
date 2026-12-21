@@ -7,6 +7,10 @@ use crate::widget::{build_buffer, StatefulWidgetType};
 
 #[derive(Clone)]
 #[derive(Debug)]
+pub struct NumberInputWidget{}
+
+#[derive(Clone)]
+#[derive(Debug)]
 pub struct NumberInputState {
     pub selected: bool,
     pub editable: bool,
@@ -63,15 +67,15 @@ impl NumberInputState {
     }
 }
 
-impl StatefulWidget for NumberInputState {
+impl StatefulWidget for NumberInputWidget {
     type State = NumberInputState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
-        buf.set_string(area.left(), area.top(), self.name.clone(), Style::default());
-        let input_start_index = area.left() + self.name.len() as u16 + self.input_padding as u16;
-        let input_text = if self.editable { "<- ".to_string() + &self.input.clone().to_string() + &" ->".to_string() } else { self.input.clone().to_string() };
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
+        let input_start_index = area.left() + state.name.len() as u16 + state.input_padding as u16;
+        let input_text = if state.editable { "<- ".to_string() + &state.input.clone().to_string() + &" ->".to_string() } else { state.input.clone().to_string() };
         let input_buffer = build_buffer(input_text.len() as i8, input_text);
-        let style = if self.selected { Style::default().add_modifier(Modifier::REVERSED) } else { Style::default() };
+        let style = if state.selected { Style::default().add_modifier(Modifier::REVERSED) } else { Style::default() };
         buf.set_string(input_start_index, area.top(), input_buffer, style);
 
     }

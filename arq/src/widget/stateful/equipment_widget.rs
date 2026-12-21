@@ -8,7 +8,7 @@ use crate::character::equipment::{Equipment, EquipmentSlotItem};
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::UIEvent;
 use crate::ui::ui_areas::UIArea;
-use crate::widget::stateful::dropdown_widget::{DropdownInputState, DropdownOption};
+use crate::widget::stateful::dropdown_widget::{DropdownInputState, DropdownInputWidget, DropdownOption};
 
 #[derive(Debug, Clone)]
 pub struct EquipmentWidget {
@@ -105,7 +105,7 @@ impl StatefulWidget for EquipmentWidget {
             let dropdown_width = area.width - 1;
             let dropdown_height = area.height - 2 + dropdown_index;
             let dropdown_area = Rect::new(dropdown_start_x, dropdown_start_y, dropdown_width, dropdown_height);
-            dropdown.render(dropdown_area, buf, &mut dropdown_state);
+            DropdownInputWidget{}.render(dropdown_area, buf, &mut dropdown_state);
 
             dropdown_index += 1;
         }

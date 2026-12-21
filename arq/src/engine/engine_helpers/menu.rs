@@ -13,7 +13,6 @@ use crate::menu;
 use crate::settings::Settings;
 use crate::ui::ui::MenuChoice;
 use crate::view::game_over_view::GameOverChoice;
-use crate::view::settings_menu_view::SettingsMenuView;
 use crate::view::View;
 use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::{build_settings_widgets, WidgetList};

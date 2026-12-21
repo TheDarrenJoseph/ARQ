@@ -1,3 +1,4 @@
+use crate::widget::stateful::button_widget::ButtonWidget;
 use crate::ui::ui_util::center_area;
 use crate::ui::resolution::Resolution;
 use ratatui::prelude::Widget;
@@ -13,12 +14,13 @@ use crate::engine::event::ui::UIEvent;
 use crate::map::position::{Area, Position};
 use crate::ui::ui_areas::UIArea;
 use crate::widget::stateful::button_widget::build_button;
-use crate::widget::stateful::dropdown_widget::build_dropdown;
-use crate::widget::stateful::number_widget::{build_number_input, build_number_input_with_value, NumberInputState};
-use crate::widget::stateful::text_widget::build_text_input;
+use crate::widget::stateful::dropdown_widget::{build_dropdown, DropdownInputWidget};
+use crate::widget::stateful::number_widget::{build_number_input, build_number_input_with_value, NumberInputState, NumberInputWidget};
+use crate::widget::stateful::text_widget::{build_text_input, TextInputWidget};
 use crate::widget::{Named, StatefulWidgetType};
 use crate::widget::widgets::WidgetList;
 use crate::widget::Focusable;
+use crate::widget::StatefulWidgetType::Number;
 
 #[derive(PartialEq, Clone, Debug)]
 pub enum ViewMode {
@@ -457,12 +459,12 @@ impl StatefulWidget for CharacterDetailsWidget {
         attributes_block.render(attributes_rect, buf);
         info_block.render(info_rect, buf);
 
-        let widgets = data.widget_list.widgets.clone();
+        let mut widgets = data.widget_list.widgets.clone();
         let widget_count = widgets.len();
         if widget_count > 0 {
             let x_offset = 1;
             let mut y_offset = 1;
-            for widget in widgets {
+            for widget in widgets.iter_mut() {
                 let widget_area = Rect::new(
                     attributes_rect.x + x_offset,
                     attributes_rect.y + y_offset,
@@ -472,16 +474,16 @@ impl StatefulWidget for CharacterDetailsWidget {
 
                 match widget {
                     StatefulWidgetType::Text(w) => {
-                        w.clone().render(widget_area, buf, &mut w.clone());
+                        TextInputWidget{}.render(widget_area, buf, &mut w.clone());
                     },
                     StatefulWidgetType::Dropdown(w) => {
-                        w.clone().render(widget_area, buf, &mut w.clone());
+                        DropdownInputWidget{}.render(widget_area, buf, &mut w.clone());
                     },
                     StatefulWidgetType::Button(w) => {
-                        w.clone().render(widget_area, buf, &mut w.clone());
+                        ButtonWidget{}.render(widget_area, buf, &mut w.clone());
                     },
                     StatefulWidgetType::Number(w) => {
-                        w.clone().render(widget_area, buf, &mut w.clone());
+                        NumberInputWidget{}.render(widget_area, buf, &mut w.clone());
                     },
                     _ => {}
                 }
