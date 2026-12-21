@@ -75,9 +75,7 @@ async fn begin() -> Result<(), ErrorWrapper> {
                     }
                 },
                 MenuChoice::Quit => {
-                    if engine.is_game_running() {
-                        engine.stop_game();
-                    }
+                    game_over = true;
                 },
                 _ => {
                     // anything else handled by the menu command

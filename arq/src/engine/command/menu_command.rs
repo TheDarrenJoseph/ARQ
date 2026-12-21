@@ -42,13 +42,10 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
         // Hide additional widgets when paused
         self.engine.ui_wrapper.ui.render_additional = false;
 
-        self.draw(None)?;
-
-        let mut menu_choice: Option<MenuChoice> = None;
         loop {
-            if menu_choice.is_none() {
-                menu_choice = Some(self.handle_start_menu_selection()?);
-            }
+            self.draw(None)?;
+
+            let menu_choice : Option<MenuChoice> = Some(self.handle_start_menu_selection()?);
 
             if let Some(ref choice) = menu_choice {
                 match choice {
@@ -89,8 +86,6 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
                 }
             }
         }
-
-        return Ok(None)
     }
 }
 
