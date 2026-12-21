@@ -3,6 +3,9 @@ use crate::ui::bindings::action_bindings::PlayerAction;
 
 /*
  A command is a way for an action to be executed upon the game state
+
+ This can range from simple operations ran on their own to "view" style commands
+ that take control of I/O and UI rendering for their lifespan
  */
 pub trait Command<T> {
     async fn start(&mut self) -> Result<T, ErrorWrapper>;
