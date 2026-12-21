@@ -24,7 +24,7 @@ use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::resolution::Resolution;
-use crate::ui::ui::{build_ui, get_input_key};
+use crate::ui::ui::{build_ui, get_input_key, MenuChoice};
 use crate::ui::ui_wrapper::UIWrapper;
 use crate::view::dialog_view::DialogView;
 use crate::view::game_over_view::{build_game_over_menu, GameOverChoice};
@@ -37,6 +37,7 @@ use rand_seeder::Seeder;
 use ratatui::backend::Backend;
 use std::io::{Error, ErrorKind};
 use termion::event::Key;
+use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::stateful::console_input_widget::ConsoleInputState;
@@ -395,8 +396,24 @@ impl <B : Backend + Send> GameEngine<B> {
         
         match action {
             PlayerAction::Escape => {
-                if let Some(goc) = menu_command(self).await? {
-                    Ok(Some(goc))
+                if let Some(smc) = menu_command(self).await? {
+                    match smc {
+                        MenuChoice::PlayOrResume => {
+                            // We just need to resume here
+                            self.ui_wrapper.ui.render_additional = true;
+                            return Ok(None);
+                        },
+                        MenuChoice::Quit => {
+                            if self.is_game_running() {
+                                self.stop_game();
+                            }
+                            return Ok(None);
+                        },
+                        _ => {
+                            // anything else handled by the menu command
+                            return Ok(None);
+                        }
+                    }
                 } else {
                     Ok(None)
                 }

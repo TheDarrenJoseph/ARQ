@@ -5,11 +5,13 @@ use std::pin::Pin;
 
 use log::{error, info};
 use termion::input::TermRead;
-
+use crate::engine::command::command::Command;
 use crate::engine::game_engine::GameEngine;
+use crate::engine::command::menu_command::MenuCommand;
 use crate::error::errors::ErrorWrapper;
+use crate::menu;
 use crate::settings::Settings;
-use crate::ui::ui::StartMenuChoice;
+use crate::ui::ui::MenuChoice;
 use crate::view::game_over_view::GameOverChoice;
 use crate::view::settings_menu_view::SettingsMenuView;
 use crate::view::View;
@@ -17,74 +19,17 @@ use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::{build_settings_widgets, WidgetList};
 use crate::widget::StatefulWidgetType;
 
-pub async fn start_menu<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>, _choice: Option<StartMenuChoice>) -> Pin<Box<dyn Future< Output = Result<Option<GameOverChoice>, ErrorWrapper> > + '_ >> {
-    Box::pin(async move {
-        engine.update_from_settings().expect("Failed to update from settings");
-        let game_running= engine.is_game_running();
-        let ui_wrapper = &mut engine.ui_wrapper;
-        ui_wrapper.clear_screen()?;
-
-        // Hide additional widgets when paused
-        ui_wrapper.ui.render_additional = false;
-        let start_choice = ui_wrapper.draw_start_menu(game_running)?.view_specific_result.unwrap();
-        match start_choice {
-            StartMenuChoice::Play => {
-                ui_wrapper.ui.render_additional = true;
-                if !engine.is_game_running() {
-                    info!("Starting game..");
-                    if let Some(goc) = engine.start_game().await? {
-                        return Ok(Some(goc));
-                    }
-                    return Ok(None);
-                } else {
-                    return Ok(None);
-                }
-            },
-            StartMenuChoice::Settings => {
-                info!("Showing settings..");
-
-                let widgets = build_settings_widgets(&engine.settings);
-                let mut settings_menu = SettingsMenuView {
-                    ui: &mut ui_wrapper.ui,
-                    terminal_manager: &mut ui_wrapper.terminal_manager,
-                    menu: crate::view::util::widget_menu::WidgetMenu {
-                        selected_widget: Some(0),
-                        widgets: WidgetList { widgets, widget_index: Some(0) }
-                    }
-                };
-
-                settings_menu.begin()?;
-                let widgets = settings_menu.menu.widgets;
-                handle_settings_menu_selection(&mut engine.settings, widgets)?;
-                // Ensure we're using any changes to the settings
-                engine.update_from_settings()?;
-            },
-            StartMenuChoice::Info => {
-                info!("Showing info..");
-                let _ui = &mut engine.ui_wrapper.ui;
-                engine.ui_wrapper.draw_info()?;
-                io::stdin().keys().next();
-            },
-            StartMenuChoice::Quit => {
-                if engine.is_game_running() {
-                    engine.stop_game();
-                }
-                return Ok(Some(GameOverChoice::EXIT));
-            }
-        }
-
-        return Ok(None)
-    })
-}
-
-pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<MenuChoice>, ErrorWrapper> {
     engine.ui_wrapper.clear_screen()?;
     engine.ui_wrapper.ui.hide_console();
 
-    if let Some(goc) = start_menu(engine, None).await.await? {
+    let is_game_running = engine.is_game_running();
+    let mut command = MenuCommand { engine, menu: menu::build_start_menu(is_game_running) };
+
+    if let Some(smc) = command.start().await? {
         engine.ui_wrapper.ui.show_console();
         engine.ui_wrapper.clear_screen()?;
-        return Ok(Some(goc));
+        return Ok(Some(smc));
     }
 
     engine.ui_wrapper.ui.show_console();
@@ -95,7 +40,7 @@ pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut Game
 
 
 // Saves the widget values into the settings
-fn handle_settings_menu_selection(settings: &mut Settings, widgets: WidgetList) -> Result<(), Error> {
+pub fn handle_settings_menu_selection(settings: &mut Settings, widgets: WidgetList) -> Result<(), Error> {
 
     for widget in widgets.widgets {
         match widget {

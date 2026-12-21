@@ -27,8 +27,8 @@ pub struct UI {
 }
 
 #[derive(Clone)]
-pub enum StartMenuChoice {
-    Play,
+pub enum MenuChoice {
+    PlayOrResume,
     Settings,
     Info,
     Quit
@@ -45,15 +45,15 @@ pub fn build_ui() -> UI {
     }
 }
 
-impl std::convert::TryFrom<usize> for StartMenuChoice {
+impl std::convert::TryFrom<usize> for MenuChoice {
     type Error = String;
 
     fn try_from(val: usize) -> Result<Self, Self::Error> {
         match val {
-            0 => Ok(StartMenuChoice::Play),
-            1 => Ok(StartMenuChoice::Settings),
-            2 => Ok(StartMenuChoice::Info),
-            3 =>  Ok(StartMenuChoice::Quit),
+            0 => Ok(MenuChoice::PlayOrResume),
+            1 => Ok(MenuChoice::Settings),
+            2 => Ok(MenuChoice::Info),
+            3 =>  Ok(MenuChoice::Quit),
             _ => Err("Failed to convert to StartMenuChoice".to_string())
         }
     }

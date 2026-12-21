@@ -1,15 +1,15 @@
 extern crate core;
 
 use std::io;
-
+use log::info;
 use ratatui::backend::CrosstermBackend;
 use termion::input::TermRead;
 use termion::raw::RawTerminal;
-
-use crate::engine::engine_helpers::menu::start_menu;
+use crate::engine::engine_helpers::menu::menu_command;
 use crate::engine::game_engine::{build_game_engine, GameEngine};
 use crate::error::errors::ErrorWrapper;
-use crate::ui::ui::StartMenuChoice::Play;
+use crate::ui::ui::MenuChoice;
+use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::view::game_over_view::GameOverChoice;
 
 mod global_flags;
@@ -44,26 +44,49 @@ async fn begin() -> Result<(), ErrorWrapper> {
     while !game_over {
         engine.init()?;
 
-        let result = start_menu(&mut engine, choice.clone()).await.await;
-        match result {
-            Ok(Some(goc)) => {
-                match goc {
-                    GameOverChoice::RESTART => {
-                        engine.rebuild();
-                        choice = Some(Play);
-                    },
-                    GameOverChoice::EXIT => {
-                      game_over = true;
+        if let Some(smc) = menu_command(&mut engine).await? {
+            match smc {
+                MenuChoice::PlayOrResume => {
+                    engine.ui_wrapper.ui.render_additional = true;
+                    if !engine.is_game_running() {
+                        info!("Starting game..");
+                        let result = engine.start_game().await;
+                        match result {
+                            Ok(Some(goc)) => {
+                                match goc {
+                                    GameOverChoice::RESTART => {
+                                        engine.rebuild();
+                                        choice = Some(PlayOrResume);
+                                    },
+                                    GameOverChoice::EXIT => {
+                                        game_over = true;
+                                    }
+                                }
+                            },
+                            Err(e) => {
+                                println!("Fatal error: {}", e);
+                                io::stdin().keys().next().unwrap()?;
+                                return Ok(())
+                            },
+                            Ok(None) => {
+
+                            }
+                        }
                     }
+                },
+                MenuChoice::Quit => {
+                    if engine.is_game_running() {
+                        engine.stop_game();
+                    }
+                },
+                _ => {
+                    // anything else handled by the menu command
                 }
-            },
-            Err(e) => {
-                println!("Fatal error: {}", e);
-                io::stdin().keys().next().unwrap()?;
-                return Ok(())
-            },
-            Ok(None) => {}
+            }
         }
+
+
+
     }
     engine.ui_wrapper.terminal_manager.clear_screen().expect("Failed to clear screen");
     ratatui::restore();

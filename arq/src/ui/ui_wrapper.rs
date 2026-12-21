@@ -14,11 +14,10 @@ use crate::map::room::Room;
 use crate::menu;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UIViewMode::Map;
-use crate::ui::ui::{get_input_key, Draw, StartMenuChoice, UI};
+use crate::ui::ui::{get_input_key, Draw, MenuChoice, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
 use crate::view::map_view::MapView;
-use crate::view::menu_view::MenuView;
 use crate::view::{verify_display_size, InputResult, View};
 
 pub struct UIWrapper<B: 'static + ratatui::backend::Backend> {
@@ -87,16 +86,6 @@ impl <B : Backend> UIWrapper<B> {
                 _ => {}
             }
         }
-    }
-
-    pub(crate) fn draw_start_menu(&mut self, game_running: bool) -> Result<InputResult<StartMenuChoice>, ErrorWrapper>  {
-        let ui = &mut self.ui;
-        let terminal_manager = &mut self.terminal_manager;
-
-        let menu = menu::build_start_menu(game_running);
-        let mut menu_view = MenuView { ui, terminal_manager, menu };
-
-        Ok(menu_view.begin()?)
     }
 
     pub(crate) fn draw_info(&mut self) -> std::io::Result<CompletedFrame<'_>> {

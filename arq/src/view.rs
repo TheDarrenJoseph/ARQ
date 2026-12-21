@@ -19,7 +19,6 @@ pub mod settings_menu_view;
 pub mod game_over_view;
 pub mod model;
 pub mod dialog_view;
-pub mod menu_view;
 
 /*
     A "View" is:
