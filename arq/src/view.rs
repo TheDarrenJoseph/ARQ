@@ -12,8 +12,6 @@ use crate::terminal::terminal_manager::TerminalManager;
 pub use crate::ui::resolution::MIN_RESOLUTION;
 use crate::ui::ui_util::{build_paragraph_multi, check_display_size};
 
-pub mod map_view;
-
 /*
     A "View" is:
      * Responsible for managing a particular screen of the UI

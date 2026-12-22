@@ -22,8 +22,8 @@ pub struct UI {
     console_visible: bool,
     stateful_widgets: Vec<StatefulWidgetType>,
     standard_widgets: Vec<StandardWidgetType>,
-    frame_size : Option<Area>,
-    pub ui_layout: Option<UILayout>
+    frame_size: Option<Area>,
+    pub ui_layout: Option<UILayout>,
 }
 
 #[derive(Clone)]
@@ -31,17 +31,17 @@ pub enum MenuChoice {
     PlayOrResume,
     Settings,
     Info,
-    Quit
+    Quit,
 }
 
 pub fn build_ui() -> UI {
     UI {
-        frame_size : None,
+        frame_size: None,
         render_additional: false,
         console_visible: false,
         stateful_widgets: Vec::new(),
         standard_widgets: Vec::new(),
-        ui_layout: None
+        ui_layout: None,
     }
 }
 
@@ -53,7 +53,7 @@ impl std::convert::TryFrom<usize> for MenuChoice {
             0 => Ok(MenuChoice::PlayOrResume),
             1 => Ok(MenuChoice::Settings),
             2 => Ok(MenuChoice::Info),
-            3 =>  Ok(MenuChoice::Quit),
+            3 => Ok(MenuChoice::Quit),
             _ => Err("Failed to convert to StartMenuChoice".to_string())
         }
     }
@@ -61,14 +61,14 @@ impl std::convert::TryFrom<usize> for MenuChoice {
 
 pub enum SettingsMenuChoice {
     FogOfWar,
-    Quit
+    Quit,
 }
 
 pub enum UIViewMode {
     LoadingScreen(),
     Map(), // The default view mode
     Container(WorldContainerWidgetData),
-    CharacterInfo(CharacterInfoWidgetData)
+    CharacterInfo(CharacterInfoWidgetData),
 }
 
 impl std::convert::TryFrom<usize> for SettingsMenuChoice {
@@ -85,11 +85,11 @@ impl std::convert::TryFrom<usize> for SettingsMenuChoice {
 
 
 pub trait Draw {
-    fn draw_info(&mut self, frame : &mut ratatui::Frame<'_>);
-    fn draw_console(&mut self, frame : &mut ratatui::Frame<'_>);
+    fn draw_info(&mut self, frame: &mut ratatui::Frame<'_>);
+    fn draw_console(&mut self, frame: &mut ratatui::Frame<'_>);
+    fn draw_map_screen(&mut self, level: &mut Level, frame: &mut ratatui::Frame);
     fn draw_standard_widgets(&mut self, frame: &mut ratatui::Frame);
     fn draw_loading_screen(&mut self, frame: &mut ratatui::Frame);
-    fn draw_level_widgets(&mut self, level: &mut Level, frame: &mut ratatui::Frame);
     fn draw_container_widgets(&mut self, container: &mut WorldContainerWidgetData, frame: &mut ratatui::Frame);
     fn draw_character_info(&mut self, widget_data: &mut CharacterInfoWidgetData, frame: &mut ratatui::Frame);
 }
@@ -102,12 +102,11 @@ fn build_main_block<'a>() -> Block<'a> {
 }
 
 impl UI {
-
     pub fn init(&mut self, frame_area: Area) {
         let resolution = Resolution::new(frame_area.width, frame_area.height);
         self.frame_size = Some(frame_area);
         if self.ui_layout.is_none() {
-          self.ui_layout = Some(UILayout::new(resolution));
+            self.ui_layout = Some(UILayout::new(resolution));
         }
     }
 
@@ -129,9 +128,9 @@ impl UI {
         &mut self,
         level: Option<Level>,
         view_mode: UIViewMode,
-        frame: &mut ratatui::Frame<'_>
+        frame: &mut ratatui::Frame<'_>,
     ) {
-        let ui_layout =  self.ui_layout.as_mut().ok_or("Failed to get ui_layout, has it been initialised?").unwrap();
+        let ui_layout = self.ui_layout.as_mut().ok_or("Failed to get ui_layout, has it been initialised?").unwrap();
         let areas = ui_layout.get_or_build_areas(frame.size(), LayoutType::StandardSplit);
         if let Some(main) = areas.get_area(UI_AREA_NAME_MAIN) {
             let main_area = main.area;
@@ -142,24 +141,26 @@ impl UI {
         }
 
         // Render any major stateful widgets
-        if let Some(mut level) = level {
-            self.draw_level_widgets(&mut level, frame);
-        }
+        // if let Some(mut level) = level {
+        //     self.draw_level_widgets(&mut level, frame);
+        // }
         match view_mode {
             UIViewMode::LoadingScreen() => {
                 self.draw_loading_screen(frame);
-            },
+            }
             UIViewMode::Map() => {
-                // TODO Map widget support
-            },
+                if let Some(mut l) = level {
+                    self.draw_map_screen(&mut l, frame);
+                }
+            }
             UIViewMode::Container(mut widget_data) => {
                 self.draw_container_widgets(&mut widget_data, frame);
-            },
+            }
             UIViewMode::CharacterInfo(mut widget_data) => {
                 self.draw_character_info(&mut widget_data, frame);
             }
         }
-        
+
         if self.console_visible {
             self.draw_console(frame);
         }
@@ -193,7 +194,7 @@ impl UI {
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::Console(console_input_state) => {
                         console_input_state.set_input(input.clone());
-                    },
+                    }
                     _ => {}
                 }
             }
@@ -208,7 +209,7 @@ impl UI {
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::Console(console_input_state) => {
                         console_input_state.set_input(String::new());
-                    },
+                    }
                     _ => {}
                 }
             }
@@ -222,7 +223,7 @@ impl UI {
     pub fn get_standard_widgets_mut(&mut self) -> &mut Vec<StandardWidgetType> {
         &mut self.standard_widgets
     }
-    
+
     pub fn add_standard_widget(&mut self, widget: StandardWidgetType) {
         self.standard_widgets.push(widget);
     }
@@ -233,6 +234,23 @@ impl UI {
 
     pub fn add_stateful_widget(&mut self, widget: StatefulWidgetType) {
         self.stateful_widgets.push(widget);
+    }
+
+    pub fn find_map_widget(&self) -> Option<&MapWidget> {
+        let widget_count = self.stateful_widgets.len();
+        if widget_count > 0 {
+            let mut _offset = 0;
+            for widget in self.stateful_widgets.iter() {
+                match widget {
+                    StatefulWidgetType::Map(map_widget) => {
+                        return Some(map_widget)
+                    }
+                    _ => {}
+                }
+                _offset += 1;
+            }
+        }
+        return None;
     }
 
     pub fn find_map_widget_mut(&mut self) -> Option<&mut MapWidget> {
@@ -249,12 +267,11 @@ impl UI {
                 _offset += 1;
             }
         }
-        return None
+        return None;
     }
 }
 
 impl Draw for UI {
-
     fn draw_info(&mut self, frame: &mut ratatui::Frame<'_>) {
         self.render(None, Map(), frame);
 
@@ -283,11 +300,11 @@ impl Draw for UI {
                     match widget {
                         StandardWidgetType::LoadingScreen(loading_screen_widget) => {
                             frame.render_widget(loading_screen_widget.clone(), frame.area());
-                        },
+                        }
                         StandardWidgetType::StatLine(w) => {
                             frame.render_widget(w.clone(),
                                                 Rect::new(rect.x + 1, rect.y, max_width, 1));
-                        },
+                        }
                         StandardWidgetType::UsageLine(w) => {
                             frame.render_widget(w.clone(),
                                                 Rect::new(rect.x + 1, rect.height - 1, rect.width, 1));
@@ -313,19 +330,14 @@ impl Draw for UI {
         }
     }
 
-    fn draw_level_widgets(&mut self, level: &mut Level, frame: &mut ratatui::Frame) {
-        // TODO do we need to consider UI Layouts here?
-        let widget_count = self.stateful_widgets.len();
-        if widget_count > 0 {
-            let mut _offset = 0;
-            for widget in self.stateful_widgets.iter_mut() {
-                match widget {
-                    StatefulWidgetType::Map(map_widget) => {
-                        frame.render_stateful_widget(map_widget.clone(), frame.area(), level);
-                    }
-                    _ => {}
+    fn draw_map_screen(&mut self, level: &mut Level, frame: &mut ratatui::Frame) {
+       let widgets = self.stateful_widgets.iter_mut();
+        for widget in widgets {
+            match widget {
+                StatefulWidgetType::Map(map_widget) => {
+                    frame.render_stateful_widget(map_widget.clone(), frame.area(), level);
                 }
-                _offset += 1;
+                _ => {}
             }
         }
     }
@@ -348,7 +360,7 @@ impl Draw for UI {
                         frame.render_stateful_widget(console_input_state.clone(), console_area.to_rect(), console_input_state);
                         // Stop here so we don't waste time drawing more widgets that will be hidden
                         return;
-                    },
+                    }
                     _ => {}
                 }
             }
@@ -372,7 +384,7 @@ impl Draw for UI {
                             // Stop here so we don't waste time drawing more widgets that will be hidden
                             return;
                         }
-                    },
+                    }
                     StatefulWidgetType::Container(container_widget) => {
                         // If the data belongs to this widget, render it
                         if container_widget.container_id == widget_data_container_id {
@@ -395,14 +407,14 @@ impl Draw for UI {
                 match widget {
                     StatefulWidgetType::CharacterInfo(charcter_info_widget) => {
                         frame.render_stateful_widget(charcter_info_widget.clone(), frame.size(), widget_data);
-                    },
+                    }
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::ContainerChoice(container_choice_widget) => {
                         if let Some(ccd) = &mut widget_data.current_containers_data.container_choice_data {
                             debug!("[ui] Rendering ContainerChoice widget");
                             frame.render_stateful_widget(container_choice_widget.clone(), frame.size(), ccd);
                         }
-                    },
+                    }
                     _ => {
                         continue;
                     }
@@ -410,11 +422,10 @@ impl Draw for UI {
             }
         }
     }
-
 }
 
 fn build_credits() -> Vec<Line<'static>> {
-   vec![
+    vec![
         Line::from(Span::raw("Made by Darren Joseph. Written in Rust.")),
         Line::from(Span::raw("--- Credits ---")),
         Line::from(Span::raw("Background music:")),

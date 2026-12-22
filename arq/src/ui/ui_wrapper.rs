@@ -18,8 +18,9 @@ use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::{Draw, MenuChoice, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
-use crate::view::map_view::MapView;
 use crate::view::{verify_display_size, InputResult, View};
+use crate::widget::stateful::map_widget::MapWidget;
+use crate::widget::StatefulWidgetType;
 
 pub struct UIWrapper<B: 'static + ratatui::backend::Backend> {
     pub(crate) ui : UI,
@@ -155,7 +156,11 @@ impl <B : Backend> UIWrapper<B> {
         return None;
     }
 
-    pub(crate) fn draw_map_view(&mut self, level: &mut Level) -> Result<(), ErrorWrapper> {
+    pub fn has_map_widget(&self) -> bool {
+        self.ui.find_map_widget().is_some()
+    }
+
+    pub(crate) fn init_map_widget(&mut self, level: &mut Level) -> Result<(), ErrorWrapper> {
         let _now = Instant::now();
         verify_display_size(&mut self.terminal_manager);
 
@@ -173,15 +178,16 @@ impl <B : Backend> UIWrapper<B> {
             let player_global_position = level.characters.get_player().unwrap().get_global_position();
             let map_display_area = calculate_map_display_area(player_global_position, map_view_area);
             let map_view_areas = MapViewAreas { map_area, map_view_area, map_display_area };
-            let mut map_view = MapView {
-                level,
-                ui: &mut self.ui,
-                terminal_manager: &mut self.terminal_manager, 
-                map_view_areas
-            };
 
-            // Draw the base UI (incl. console) and the map
-            map_view.begin()?;
+            // Register the MapWidget if not already done
+            if !self.has_map_widget() {
+                let map_widget: MapWidget = MapWidget::new(map_view_areas);
+                self.ui.add_stateful_widget(StatefulWidgetType::Map(map_widget));
+            } else {
+                // Update any existing map widget
+                let map_widget =self.ui.find_map_widget_mut().unwrap();
+                map_widget.map_view_areas = map_view_areas;
+            }
         }
 
         //let duration = now.elapsed();

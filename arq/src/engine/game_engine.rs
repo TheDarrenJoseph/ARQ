@@ -279,14 +279,14 @@ impl <B : Backend + Send> GameEngine<B> {
 
             let level = self.levels.get_level_mut();
 
-            match self.ui_wrapper.draw_map_view(level) {
-                Err(e) => {
-                    log::error!("Error when attempting to draw map: {}", e);
-                    return Err(e.into());
-                }
-                _ => {
-                }
-            }
+            // match self.ui_wrapper.draw_map_view(level) {
+            //             //     Err(e) => {
+            //             //         log::error!("Error when attempting to draw map: {}", e);
+            //             //         return Err(e.into());
+            //             //     }
+            //             //     _ => {
+            //             //     }
+            //             // }
 
             let result = game_loop(self).await?;
             if result.is_some() {
@@ -378,6 +378,7 @@ impl <B : Backend + Send> GameEngine<B> {
     pub(crate) async fn re_render_all(&mut self) -> Result<(), Error> {
         let ui_wrapper = &mut self.ui_wrapper;
         let level = self.levels.get_level_mut();
+        let _ = ui_wrapper.init_map_widget(level);
         ui_wrapper.re_render_all(level.clone())
     }
 
