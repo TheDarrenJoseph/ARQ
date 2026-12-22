@@ -7,4 +7,5 @@ pub(crate) mod util;
 pub(crate) mod combat_command;
 pub(crate) mod menu_command;
 pub(crate) mod game_over_command;
+pub(crate) mod dialog_command;
 

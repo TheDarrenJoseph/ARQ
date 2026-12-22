@@ -1,6 +1,6 @@
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::UIEvent;
-use crate::view::{resolve_input, GenericInputResult, InputResult};
+use crate::view::{GenericInputResult, InputResult};
 use crate::widget::stateful::boolean_widget::BooleanToggleWidget;
 use crate::widget::stateful::dropdown_widget::DropdownInputWidget;
 use crate::widget::stateful::number_widget::NumberInputWidget;

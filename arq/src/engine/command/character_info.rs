@@ -44,6 +44,7 @@ pub struct CharacterInfoCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub level: &'a mut Level,
     pub ui: &'a mut UI,
     pub terminal_manager : &'a mut TerminalManager<B>,
+    pub terminal_event_handler: &'a mut TerminalEventHandler,
     pub widget_data: Option<CharacterInfoWidgetData>,
     // The commands available for the underlying container widgets
     pub container_widget_commands: Option<Vec<UsageCommand>>
@@ -64,10 +65,6 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
 
         ui.set_console_buffer(UI_USAGE_HINT.to_string());
 
-        // Spawn a thread to handle the UI events
-        let mut event_handler = TerminalEventHandler::new();
-        let event_thread_data = event_handler.spawn_thread();
-
         let mut running = true;
         while running {
             if let Some(widget_data) = &mut self.widget_data {
@@ -78,7 +75,7 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
 
                 // Whenever there's a UI event, ask the widget data to handle it
                 debug!("Waiting for a Character Info UI event");
-                if let Some(e) = event_handler.receiver.recv().await {
+                if let Some(e) = self.terminal_event_handler.receiver.recv().await {
 
                     // If we have a container choice data set, it takes priority
                     // Handle any events specific to choosing a container
@@ -109,7 +106,7 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
                                 self.level,
                                 player_position.clone(),
                                 event,
-                                &mut event_handler,
+                                &mut self.terminal_event_handler,
                                 &mut widget_data.tab_choice,
                                 &mut widget_data.current_containers_data,
                                 child_container_sender.clone()
@@ -123,13 +120,6 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
 
             }
         }
-
-        log::info!("Closing event handling / threading");
-        // Make sure to close the event receiver
-        event_handler.receiver.close();
-        // Make sure to close out the thread
-        event_thread_data.cancellation_token.cancel();
-        event_thread_data.join_handle.await.unwrap();
         return Ok(())
     }
 }

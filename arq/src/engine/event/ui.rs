@@ -29,6 +29,7 @@ use crate::engine::event::container::OpenedContainerEventData;
 use crate::engine::event::container::OpenedContainerEventType;
 use log::{debug, error, info};
 use std::time::Duration;
+use termion::event::Key;
 use termion::input::TermRead;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -38,6 +39,7 @@ use tokio_util::sync::CancellationToken;
 pub struct TerminalEventHandler {
     pub(crate) sender: mpsc::UnboundedSender<UIEvent>,
     pub(crate) receiver: mpsc::UnboundedReceiver<UIEvent>,
+    thread_data: Option<TerminalEventThreadData>
 }
 
 pub struct EventTask {
@@ -119,10 +121,15 @@ pub enum AppEventType {
 impl TerminalEventHandler {
     pub fn new() -> TerminalEventHandler {
         let (sender, receiver) = mpsc::unbounded_channel();
-        TerminalEventHandler { sender, receiver }
+        TerminalEventHandler { sender, receiver, thread_data: None }
     }
 
-    pub fn spawn_thread(&self) -> TerminalEventThreadData {
+    pub fn spawn_thread(&mut self) {
+        assert!(
+            self.thread_data.is_none(),
+            "A Terminal Event handling Thread is already running! (Cannot have more than 1)"
+        );
+
         let cancellation_token = CancellationToken::new();
 
         info!("Spawning event handler thread");
@@ -132,13 +139,45 @@ impl TerminalEventHandler {
         );
         let join_handle = tokio::spawn(async { task.run().await });
 
-        TerminalEventThreadData {
-            cancellation_token,
-            join_handle
+        self.thread_data = Some(
+            TerminalEventThreadData {
+                cancellation_token,
+                join_handle
+            });
+    }
+
+    pub async fn shutdown(&mut self) {
+        log::info!("Closing event handling / threading");
+        // Make sure to close the event receiver
+        self.receiver.close();
+
+        // Make sure to close out each thread
+        if let Some(data) = self.thread_data.take() {
+            data.cancellation_token.cancel();
+            data.join_handle.await.unwrap();
         }
+    }
+
+
+    pub async fn next_key(&mut self) -> Option<Key> {
+        if let Some(e) = self.receiver.recv().await {
+            match e {
+                UIEvent::Termion(termion_event) => {
+                    match termion_event {
+                        termion::event::Event::Key(key) => {
+                            return Some(key)
+                        },
+                        _ => {}
+                    }
+                },
+                _ => {}
+            }
+        }
+        return None
     }
 }
 
+#[derive(Debug)]
 pub struct TerminalEventThreadData {
     pub cancellation_token: CancellationToken,
     pub join_handle: JoinHandle<()>

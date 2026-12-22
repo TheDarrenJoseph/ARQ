@@ -17,7 +17,6 @@ use crate::engine::event::ui::{TerminalEventHandler, UIEvent};
 use crate::engine::game_engine::GameEngine;
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
-use crate::input::KeyInputResolver;
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::{MenuChoice, UI};
@@ -48,7 +47,8 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
         loop {
             self.draw(None)?;
 
-            let menu_choice : Option<MenuChoice> = Some(self.handle_start_menu_selection()?);
+            let choice  = self.handle_start_menu_selection().await?;
+            let menu_choice : Option<MenuChoice> = Some(choice);
 
             if let Some(ref choice) = menu_choice {
                 match choice {
@@ -78,7 +78,8 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
                         info!("Showing info..");
                         let _ui = &mut self.engine.ui_wrapper.ui;
                         self.engine.ui_wrapper.draw_info()?;
-                        io::stdin().keys().next();
+
+                        self.engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
                     },
                     MenuChoice::Quit => {
                         // Let the engine handle this
@@ -112,12 +113,13 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
         })?)
     }
 
-    fn handle_start_menu_selection(&mut self) -> Result<MenuChoice, ErrorWrapper> {
+    async fn handle_start_menu_selection(&mut self) -> Result<MenuChoice, ErrorWrapper> {
         loop {
             let start_menu_mut = &mut self.menu;
 
             let last_selection = start_menu_mut.selection;
-            let key = io::stdin().keys().next().unwrap().unwrap();
+
+            let key = self.engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
             start_menu_mut.handle_input(key);
             let selection = start_menu_mut.selection;
             //debug!("Selected menu item: {}", selection);
@@ -137,16 +139,13 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
 
    async fn show_form(&mut self, data: &mut FormWidgetData) -> Result<(), ErrorWrapper> {
         let terminal = &mut self.engine.ui_wrapper.terminal_manager.terminal;
-       let mut event_handler = TerminalEventHandler::new();
-       let event_thread_data = event_handler.spawn_thread();
-
        let mut running = true;
        loop {
             terminal.draw(|frame| {
                 frame.render_stateful_widget(FormWidget::new(), frame.area(), data)
             })?;
 
-           if let Some(e) = event_handler.receiver.recv().await {
+           if let Some(e) = self.engine.ui_wrapper.terminal_event_handler.receiver.recv().await {
                data.handle_event(e.clone()).await;
                match e {
                    UIEvent::Termion(termion_event) => {

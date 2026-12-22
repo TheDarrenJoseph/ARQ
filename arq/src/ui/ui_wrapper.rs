@@ -6,6 +6,7 @@ use ratatui::CompletedFrame;
 use termion::event::Key;
 
 use crate::character::Character;
+use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::{Level, LevelChange};
 use crate::error::errors::ErrorWrapper;
 use crate::map::map_view_areas::{calculate_map_display_area, MapViewAreas};
@@ -14,7 +15,7 @@ use crate::map::room::Room;
 use crate::menu;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UIViewMode::Map;
-use crate::ui::ui::{get_input_key, Draw, MenuChoice, UI};
+use crate::ui::ui::{Draw, MenuChoice, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
 use crate::view::map_view::MapView;
@@ -23,6 +24,7 @@ use crate::view::{verify_display_size, InputResult, View};
 pub struct UIWrapper<B: 'static + ratatui::backend::Backend> {
     pub(crate) ui : UI,
     pub(crate) terminal_manager : TerminalManager<B>,
+    pub(crate) terminal_event_handler: TerminalEventHandler
 }
 
 const UI_USAGE_HINT: &str = "Use the arrow keys/WASD to move.\nEsc - Menu";
@@ -63,20 +65,20 @@ impl <B : Backend> UIWrapper<B> {
 
 
     // TODO fix this path rendering
-    fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<Key, io::Error> {
+    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<Key, io::Error> {
         self.print_and_re_render_all(level, prompt)?;
-        get_input_key()
+        Ok(self.terminal_event_handler.next_key().await.unwrap())
     }
 
-    pub fn yes_or_no(&mut self, level: Level, prompt: String, confirm_message: Option<String>) -> Result<bool, io::Error> {
+    pub async fn yes_or_no(&mut self, level: Level, prompt: String, confirm_message: Option<String>) -> Result<bool, io::Error> {
         let final_prompt = format!("{} (y/n)", prompt);
         loop {
-            match self.get_prompted_input(level.clone(), final_prompt.clone())? {
+            match self.get_prompted_input(level.clone(), final_prompt.clone()).await? {
                 Key::Char('y') | Key::Char('Y') => {
                     if let Some(message) = confirm_message {
                         let final_message = format!("{} (any key to continue)", message);
                         self.print_and_re_render_all(level, final_message)?;
-                        get_input_key()?;
+                       self.terminal_event_handler.next_key().await.unwrap();
                     }
                     return Ok(true);
                 },
@@ -187,12 +189,14 @@ impl <B : Backend> UIWrapper<B> {
         Ok(())
     }
 
-    pub fn check_room_entry_exits(&mut self, level: Level, room: &Room, pos: Position) -> LevelChange {
+    pub async fn check_room_entry_exits(&mut self, level: Level, room: &Room, pos: Position) -> LevelChange {
         if pos.equals_option(room.get_exit()) {
             match self.yes_or_no(
                 level.clone(),
                 String::from("You've reached the exit! There's a staircase downwards; would you like to leave?"),
-                Some(String::from("You move downstairs a level.."))) {
+                Some(String::from("You move downstairs a level.."))
+            ).await
+            {
                 Ok(true) => {
                     return LevelChange::DOWN;
                 },
@@ -202,7 +206,8 @@ impl <B : Backend> UIWrapper<B> {
             match self.yes_or_no(
                 level.clone(),
                 String::from("This is the entrance. There's a staircase upwards; wold you like to leave?"),
-                Some(String::from("You move upstairs a level.."))) {
+                Some(String::from("You move upstairs a level.."))
+            ).await {
                 Ok(true) => {
                     return LevelChange::UP;
                 },

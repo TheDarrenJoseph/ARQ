@@ -1,41 +1,49 @@
-use crate::error::errors::ErrorWrapper;
 use log::error;
-use ratatui::style::{Color, Style};
-use ratatui::text::Span;
-use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::CompletedFrame;
-
+use ratatui::prelude::{Color, Span, Style};
+use ratatui::widgets::{Block, Borders, Paragraph};
+use crate::engine::command::command::Command;
+use crate::engine::command::game_over_command::{GameOverChoice, GameOverCommand};
+use crate::engine::event::ui::TerminalEventHandler;
+use crate::error::errors::ErrorWrapper;
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::ui::{get_input_key, UI};
-use crate::ui::ui_util::{center_area, MIN_RESOLUTION};
-use crate::view::{GenericInputResult, InputResult, View};
+use crate::ui::ui_util::center_area;
+use crate::view::{GenericInputResult, InputResult, MIN_RESOLUTION};
+use crate::widget::widgets::WidgetList;
 
-pub struct DialogView<'a, B : ratatui::backend::Backend> {
+pub struct DialogCommand<'a, B: 'static + ratatui::backend::Backend> {
     message: String,
-    ui : &'a mut UI,
-    terminal_manager : &'a mut TerminalManager<B>,
+    terminal_manager: &'a mut TerminalManager<B>,
+    terminal_event_handler: &'a mut TerminalEventHandler
 }
 
-impl <B : ratatui::backend::Backend> DialogView<'_, B> {
-    pub fn new<'a>(ui: &'a mut UI, terminal_manager: &'a mut TerminalManager<B>, message: String) -> DialogView<'a, B> {
-        DialogView { ui, terminal_manager, message }
-    }
-}
-
-impl <'b, B : ratatui::backend::Backend> View<()> for DialogView<'_, B>  {
-    fn begin(&mut self) -> Result<InputResult<()>, ErrorWrapper> {
+impl<B: ratatui::backend::Backend + Send> Command<InputResult<()>> for DialogCommand<'_, B> {
+    async fn execute(&mut self) -> Result<InputResult<()>, ErrorWrapper> {
         self.draw(None).expect("The dialog view should have been drawn.");
-        get_input_key().expect("Keyboard input key should have been captured");
+        self.terminal_event_handler.next_key().await.expect("Should return Key input");
         Ok(InputResult {
             generic_input_result: GenericInputResult { done: false, requires_view_refresh: false },
             view_specific_result: None
         })
     }
+}
+
+impl<'a, B: ratatui::backend::Backend + Send> DialogCommand<'_, B> {
+    pub fn new(
+        message: String,
+        terminal_manager: &'a mut TerminalManager<B>,
+        terminal_event_handler: &'a mut TerminalEventHandler,
+    ) -> DialogCommand<'a, B> {
+        DialogCommand {
+            message,
+            terminal_manager,
+            terminal_event_handler
+        }
+    }
 
     fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
         let message = self.message.clone();
-        let _ui = &mut self.ui;
         self.terminal_manager.clear_screen().expect("The screen should have been cleared");
         return Ok(self.terminal_manager.terminal.draw(|frame| {
 

@@ -10,11 +10,9 @@ use termion::input::TermRead;
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
 pub use crate::ui::resolution::MIN_RESOLUTION;
-use crate::ui::ui::get_input_key;
 use crate::ui::ui_util::{build_paragraph_multi, check_display_size};
 
 pub mod map_view;
-pub mod dialog_view;
 
 /*
     A "View" is:
@@ -51,18 +49,6 @@ pub fn resolve_area<B : ratatui::backend::Backend>(area: Option<Rect>, frame: &F
     }
 }
 
-pub fn resolve_input(input : Option<Key>) -> Result<Key, io::Error> {
-    match input {
-        Some(input_key) => {
-            Ok(input_key)
-        },
-        _ => {
-            Ok(get_input_key()?)
-        }
-    }
-
-}
-
 pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mut TerminalManager<B>) {
     loop {
         let frame_size = terminal_manager.terminal.size().unwrap();
@@ -78,7 +64,6 @@ pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mu
                 terminal_manager.terminal.draw(|frame|{
                     frame.render_widget(error_paragraph, frame.area());
                 }).expect("Failed to draw the frame!");
-                io::stdin().keys().next().unwrap().unwrap();
             },
             _ => {
                 return;

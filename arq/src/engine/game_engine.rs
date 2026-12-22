@@ -16,7 +16,6 @@ use crate::engine::engine_helpers::menu::menu_command;
 use crate::engine::engine_helpers::spawning::{respawn_npcs, respawn_player};
 use crate::engine::level::{init_level_manager, LevelChange, LevelChangeResult, Levels};
 use crate::error::errors::ErrorWrapper;
-use crate::input::IoKeyInputResolver;
 use crate::map::position::{Area, Side};
 use crate::map::Map;
 use crate::settings::{build_settings, Settings, SETTING_BG_MUSIC, SETTING_RESOLUTION, SETTING_RNG_SEED};
@@ -25,9 +24,8 @@ use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::resolution::Resolution;
-use crate::ui::ui::{build_ui, get_input_key, MenuChoice};
+use crate::ui::ui::{build_ui, MenuChoice};
 use crate::ui::ui_wrapper::UIWrapper;
-use crate::view::dialog_view::DialogView;
 use crate::view::View;
 use crate::widget::standard::character_stat_line::CharacterStatLineWidget;
 use crate::widget::standard::usage_line::UsageLineWidget;
@@ -37,6 +35,8 @@ use rand_seeder::Seeder;
 use ratatui::backend::Backend;
 use std::io::{Error, ErrorKind};
 use termion::event::Key;
+use crate::engine::command::dialog_command::DialogCommand;
+use crate::engine::event::ui::TerminalEventHandler;
 use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
@@ -59,6 +59,7 @@ impl <B : Backend + Send> GameEngine<B> {
     }
 
     pub fn stop_game(&mut self) {
+        // Finally disable any loops bound to this flag and allow graceful shutdown
         self.game_running = false
     }
 
@@ -178,7 +179,8 @@ impl <B : Backend + Send> GameEngine<B> {
         let mut generate_map_command = GenerateMapCommand {
             levels: &mut self.levels,
             ui: &mut self.ui_wrapper.ui,
-            terminal_manager: &mut self.ui_wrapper.terminal_manager
+            terminal_manager: &mut self.ui_wrapper.terminal_manager,
+            terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler
         };
 
         return generate_map_command.execute().await;
@@ -260,8 +262,12 @@ impl <B : Backend + Send> GameEngine<B> {
                 Err(e) => {
                     // Rebuild the engine to reset the seed and try again
                     log::error!("Initialisation failed with error {}. Trying another map seed...", e);
-                    let mut error_dialog = DialogView::new(&mut self.ui_wrapper.ui, &mut self.ui_wrapper.terminal_manager, String::from("Initialisation failed, trying another map seed..."));
-                    error_dialog.begin()?;
+                    let mut error_dialog = DialogCommand::new(
+                        String::from("Initialisation failed, trying another map seed..."),
+                        &mut self.ui_wrapper.terminal_manager,
+                        &mut self.ui_wrapper.terminal_event_handler,
+                    );
+                    error_dialog.execute().await?;
                     self.rebuild();
                 }
             }
@@ -312,7 +318,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     if let Some(room) = m.rooms.iter()
                         .find(|r| r.get_inside_area().contains_position(pos)) {
                         // Future TODO move to a specific controller instead?
-                        level_change = self.ui_wrapper.check_room_entry_exits(level.clone(), room, pos);
+                        level_change = self.ui_wrapper.check_room_entry_exits(level.clone(), room, pos).await;
                         let must_generate_map = levels.must_build_level(level_change.clone());
                         return PlayerMovementResult { must_generate_map, level_change: Some(level_change) };
                     }
@@ -328,7 +334,8 @@ impl <B : Backend + Send> GameEngine<B> {
         let player_score = self.levels.get_level_mut().characters.get_player_mut().unwrap().get_inventory_mut().get_loot_value();
         let mut game_over_command = GameOverCommand::new(
             format!("You left the dungeon.\nLoot Total: {}", player_score),
-            &mut self.ui_wrapper.terminal_manager
+            &mut self.ui_wrapper.terminal_manager,
+            &mut self.ui_wrapper.terminal_event_handler
         );
 
         let result = game_over_command.execute().await?;
@@ -375,7 +382,7 @@ impl <B : Backend + Send> GameEngine<B> {
     }
 
     pub(crate) async fn player_turn(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper> {
-        let key = get_input_key()?;
+        let key = self.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         self.handle_input(key).await
     }
     
@@ -443,6 +450,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     level,
                     ui: &mut self.ui_wrapper.ui,
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,
+                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
                     widget_data: None,
                     container_widget_commands: None,
                 };
@@ -462,6 +470,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     level,
                     ui: &mut self.ui_wrapper.ui,
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,
+                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
                     bindings: key_bindings.clone()
                 };
                 command.execute().await?;
@@ -469,19 +478,18 @@ impl <B : Backend + Send> GameEngine<B> {
                 if let Some(key) = input {
                     let bindings = key_bindings.get_bindings();
                     let input = bindings.get(&key);
-                    command.handle_input(input)?;
+                    command.handle_input(input).await?;
                 }
                 Ok(None)
             },
             PlayerAction::OpenNearby => {
                 let key_bindings = self.settings.key_bindings.command_specific_key_bindings.open_key_bindings.clone();
                 
-                let input_resolver = Box::new(IoKeyInputResolver {});
                 let mut command = OpenCommandNew {
                     level,
                     ui: &mut self.ui_wrapper.ui,
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                    input_resolver: input_resolver.clone(),
+                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
                     key_bindings: key_bindings.clone(),
                     containers_data: CurrentContainersData::new()
                 };
@@ -516,18 +524,29 @@ pub fn build_game_engine<'a, B: Backend>(terminal_manager : TerminalManager<B>) 
     let rng_seed = settings.get_rng_seed().ok_or(Error::new(ErrorKind::NotFound, "Failed to retrieve the RNG seed value!"))?;
     let seed_copy = rng_seed.clone();
     let rng = Seeder::from(rng_seed).into_rng();
-    Ok(GameEngine { levels: init_level_manager(seed_copy, rng), settings, ui_wrapper : UIWrapper { ui, terminal_manager }, sound_sinks: None, game_running: false, input_handler: InputHandler::new(key_bindings) })
+    let terminal_event_handler = TerminalEventHandler::new();
+    Ok(
+        GameEngine {
+            levels: init_level_manager(seed_copy, rng),
+            settings,
+            ui_wrapper : UIWrapper { ui, terminal_manager, terminal_event_handler },
+            sound_sinks: None,
+            game_running: false,
+            input_handler: InputHandler::new(key_bindings)
+        }
+    )
 }
 
 pub fn build_test_game_engine<'a, B: Backend>(levels: Levels, terminal_manager : TerminalManager<B>) -> Result<GameEngine<B>, ErrorWrapper> {
     let ui = build_ui();
     let settings = build_settings();
     let key_bindings = settings.key_bindings.clone();
+    let terminal_event_handler = TerminalEventHandler::new();
     Ok(
         GameEngine { 
             levels,
             settings, 
-            ui_wrapper: UIWrapper { ui, terminal_manager },
+            ui_wrapper: UIWrapper { ui, terminal_manager, terminal_event_handler },
             sound_sinks: None, 
             game_running: false,
             input_handler: InputHandler::new(key_bindings)

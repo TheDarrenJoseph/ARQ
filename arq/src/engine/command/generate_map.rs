@@ -16,11 +16,13 @@ use termion::input::TermRead;
 use tokio::join;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::spawn_blocking;
+use crate::engine::event::ui::TerminalEventHandler;
 
 pub struct GenerateMapCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub levels: &'a mut Levels,
     pub ui: &'a mut UI,
-    pub terminal_manager : &'a mut TerminalManager<B>
+    pub terminal_manager : &'a mut TerminalManager<B>,
+    pub terminal_event_handler: &'a mut TerminalEventHandler
 }
 
 impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
@@ -119,7 +121,7 @@ impl<B: ratatui::backend::Backend> Command<Map> for GenerateMapCommand<'_, B> {
         self.levels.rng = done_generator.rng.clone();
 
         // Block for input as the loading screen asks
-        io::stdin().keys().next().unwrap().expect("Failed to wait for [any key]");
+        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
 
         // Remove the loading screen
         let standard_widgets = self.ui.get_standard_widgets_mut();

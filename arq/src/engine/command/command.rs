@@ -18,5 +18,5 @@ Such as looking around, moving, and opening things
 pub trait CommandPlayerAction<Input> {
     fn can_handle_action(&self, action: PlayerAction) -> bool;
 
-    fn handle_input(&mut self, input: Option<&Input>) -> Result<(), ErrorWrapper>;
+    async fn handle_input(&mut self, input: Option<&Input>) -> Result<(), ErrorWrapper>;
 }

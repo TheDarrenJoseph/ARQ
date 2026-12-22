@@ -2,6 +2,7 @@ use std::io;
 
 
 use crate::engine::command::command::{Command, CommandPlayerAction};
+use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::container::Container;
@@ -15,12 +16,13 @@ use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::bindings::look_bindings::{map_look_input_to_side, LookInput, LookKeyBindings};
 use crate::ui::ui::UIViewMode::Map;
-use crate::ui::ui::{get_input_key, UI};
+use crate::ui::ui::{UI};
 
 pub struct LookCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub level: &'a mut Level,
     pub ui: &'a mut UI,
     pub terminal_manager : &'a mut TerminalManager<B>,
+    pub terminal_event_handler: &'a mut TerminalEventHandler,
     pub bindings : LookKeyBindings
 }
 
@@ -133,11 +135,11 @@ impl <B: ratatui::backend::Backend> CommandPlayerAction<LookInput> for LookComma
         };
     }
 
-    fn handle_input(&mut self, _input: Option<&LookInput>) -> Result<(), ErrorWrapper> {
+    async fn handle_input(&mut self, _input: Option<&LookInput>) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
         self.re_render().unwrap();
-        
-        let key = get_input_key()?;
+
+        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
         let input  = self.bindings.get_input(key);
         let side = map_look_input_to_side(input);
         
@@ -147,7 +149,8 @@ impl <B: ratatui::backend::Backend> CommandPlayerAction<LookInput> for LookComma
             self.re_render()?;
             let prompt =  describe_position(p, &mut self.level)?;
             self.print(prompt)?;
-            get_input_key().expect("The next keyboard key should have been captured.");
+
+            self.terminal_event_handler.next_key().await.expect("Should return Key input");
         }
         Ok(())
     }

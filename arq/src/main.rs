@@ -30,13 +30,14 @@ mod progress;
 mod sound;
 pub mod map;
 
-pub mod input;
-
 async fn begin() -> Result<(), ErrorWrapper> {
     let game_engine: Result<GameEngine<CrosstermBackend<RawTerminal<std::io::Stdout>>>, ErrorWrapper>;
     let terminal_manager = terminal::terminal_manager::init().unwrap();
     game_engine = build_game_engine(terminal_manager);
     let mut engine = game_engine.unwrap();
+
+    // Start the thread for input handling / event messaging
+    engine.ui_wrapper.terminal_event_handler.spawn_thread();
 
     log::info!("Displaying start menu..");
     let mut choice = None;
@@ -65,8 +66,8 @@ async fn begin() -> Result<(), ErrorWrapper> {
                             },
                             Err(e) => {
                                 println!("Fatal error: {}", e);
-                                io::stdin().keys().next().unwrap()?;
-                                return Ok(())
+                               engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
+                                break;
                             },
                             Ok(None) => {
 
@@ -82,10 +83,11 @@ async fn begin() -> Result<(), ErrorWrapper> {
                 }
             }
         }
-
-
-
     }
+
+    // Just in case we didn't shutdown properly and end up here..
+    engine.ui_wrapper.terminal_event_handler.shutdown().await;
+
     engine.ui_wrapper.terminal_manager.clear_screen().expect("Failed to clear screen");
     ratatui::restore();
     Ok(())

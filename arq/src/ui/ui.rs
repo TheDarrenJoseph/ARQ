@@ -253,10 +253,6 @@ impl UI {
     }
 }
 
-pub fn get_input_key() -> Result<Key, io::Error> {
-    Ok(io::stdin().keys().next().unwrap()?)
-}
-
 impl Draw for UI {
 
     fn draw_info(&mut self, frame: &mut ratatui::Frame<'_>) {

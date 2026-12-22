@@ -10,10 +10,11 @@ use crate::ErrorWrapper;
 use crate::engine::command::command::Command;
 use crate::engine::command::game_over_command::GameOverChoice::{EXIT, RESTART};
 use crate::engine::command::menu_command::MenuCommand;
+use crate::engine::event::ui::TerminalEventHandler;
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::{MenuChoice, UI};
-use crate::view::{resolve_input, GenericInputResult, InputResult};
+use crate::view::{GenericInputResult, InputResult};
 use crate::widget::{Focusable, StatefulWidgetType};
 use crate::widget::stateful::button_widget::{build_button, ButtonWidget};
 use crate::widget::widgets::WidgetList;
@@ -21,6 +22,7 @@ use crate::widget::widgets::WidgetList;
 pub struct GameOverCommand<'a, B: 'static + ratatui::backend::Backend> {
     message: String,
     terminal_manager: &'a mut TerminalManager<B>,
+    terminal_event_handler: &'a mut TerminalEventHandler,
     widget_list: WidgetList,
 }
 
@@ -38,11 +40,13 @@ impl<B: ratatui::backend::Backend + Send> Command<InputResult<GameOverChoice>> f
 
         self.terminal_manager.terminal.clear()?;
         self.draw(None)?;
-        let mut input_result = self.handle_input(None)?;
+
+        let mut input_result = self.handle_input(None).await?;
         while !input_result.generic_input_result.done {
-            input_result = self.handle_input(None)?;
+            input_result = self.handle_input(None).await?;
             self.draw(None)?;
         }
+
         return Ok(input_result);
     }
 }
@@ -51,6 +55,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
     pub fn new(
         message: String,
         terminal_manager: &'a mut TerminalManager<B>,
+        terminal_event_handler: &'a mut TerminalEventHandler,
     ) -> GameOverCommand<'a, B> {
         let widget_list = WidgetList {
             widget_index: Some(0),
@@ -63,6 +68,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
         GameOverCommand {
             message,
             terminal_manager,
+            terminal_event_handler,
             widget_list
         }
     }
@@ -103,7 +109,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
         })?);
     }
 
-    fn handle_input(&mut self, input: Option<Key>) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
+    async fn handle_input(&mut self, input: Option<Key>) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
         let mut target_widget = None;
         match self.widget_list.widget_index {
             Some(idx) => {
@@ -112,7 +118,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
             None => {}
         }
 
-        let key = resolve_input(input)?;
+        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
         match key {
             Key::Down => {
                 self.widget_list.next_widget();
