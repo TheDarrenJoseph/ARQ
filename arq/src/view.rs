@@ -4,8 +4,7 @@ use crate::error::errors::ErrorWrapper;
 use ratatui::layout::Rect;
 use ratatui::CompletedFrame;
 use ratatui::Frame;
-use termion::event::Key;
-use termion::input::TermRead;
+use crossterm::event::KeyCode;
 
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;

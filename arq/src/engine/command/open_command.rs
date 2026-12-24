@@ -37,7 +37,7 @@ use crate::widget::stateful::container_widget::{
 use crate::widget::{Named, StandardWidgetType, StatefulWidgetType};
 use log::{debug, error, info};
 use std::io;
-use termion::event::Key;
+use crossterm::event::KeyCode;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
@@ -62,27 +62,27 @@ const NOTHING_ERROR: &str = "There's nothing here to open.";
 fn world_container_default_usage_commands() -> Vec<UsageCommand> {
     vec![
         UsageCommand::for_container_event(
-            Key::Char('o'),
+            KeyCode::Char('o'),
             String::from("open"),
             OpenedContainerEventType::OpenContainer,
         ),
         UsageCommand::for_container_event(
-            Key::Char('m'),
+            KeyCode::Char('m'),
             String::from("move"),
             OpenedContainerEventType::MoveItems,
         ),
         UsageCommand::for_container_event(
-            Key::Char('c'),
+            KeyCode::Char('c'),
             String::from("move-to-container"),
             OpenedContainerEventType::ShowMoveContainerChoices,
         ),
         UsageCommand::for_container_event(
-            Key::Char('t'),
+            KeyCode::Char('t'),
             String::from("take"),
             OpenedContainerEventType::TakeItems,
         ),
         UsageCommand::for_container_event(
-            Key::Esc,
+            KeyCode::Esc,
             String::from("close"),
             OpenedContainerEventType::Close,
         ),

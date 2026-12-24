@@ -33,7 +33,7 @@ use log::info;
 use rand_seeder::Seeder;
 use ratatui::backend::Backend;
 use std::io::{Error, ErrorKind};
-use termion::event::Key;
+use crossterm::event::KeyCode;
 use crate::engine::command::dialog_command::DialogCommand;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::TurnOutcome::{ExitToMenu, Nothing, Quit};
@@ -363,7 +363,7 @@ impl <B : Backend + Send> GameEngine<B> {
         self.handle_input(key).await
     }
     
-    pub async fn handle_input(&mut self, key: Key) -> Result<TurnOutcome, ErrorWrapper> {
+    pub async fn handle_input(&mut self, key: KeyCode) -> Result<TurnOutcome, ErrorWrapper> {
         let input_handler = &mut self.input_handler;
 
         let action = input_handler.handle_input(key).await;
@@ -374,7 +374,7 @@ impl <B : Backend + Send> GameEngine<B> {
         Ok(Nothing)
     }
     
-    async fn handle_action(&mut self, action: PlayerAction, input: Option<Key>) -> Result<TurnOutcome, ErrorWrapper> {
+    async fn handle_action(&mut self, action: PlayerAction, input: Option<KeyCode>) -> Result<TurnOutcome, ErrorWrapper> {
         let level = self.levels.get_level_mut();
         let _ui_wrapper = &mut self.ui_wrapper;
         

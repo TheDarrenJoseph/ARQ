@@ -4,7 +4,6 @@ use std::io::Error;
 use std::pin::Pin;
 
 use log::{error, info};
-use termion::input::TermRead;
 use crate::engine::command::command::Command;
 use crate::engine::game_engine::GameEngine;
 use crate::engine::command::menu_command::MenuCommand;
@@ -17,21 +16,17 @@ use crate::widget::widgets::{build_settings_widgets, WidgetList};
 use crate::widget::StatefulWidgetType;
 
 pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<MenuChoice>, ErrorWrapper> {
-    engine.ui_wrapper.clear_screen()?;
     engine.ui_wrapper.ui.hide_console();
 
     let is_game_running = engine.is_game_running();
-    let mut command = MenuCommand { engine, menu: menu::build_start_menu(is_game_running) };
+    let mut command = MenuCommand {
+        engine,
+        menu: menu::build_start_menu(is_game_running)
+    };
 
-    if let Some(smc) = command.execute().await? {
-        engine.ui_wrapper.ui.show_console();
-        engine.ui_wrapper.clear_screen()?;
-        return Ok(Some(smc));
-    }
-
+    let result = command.execute().await;
     engine.ui_wrapper.ui.show_console();
-    engine.ui_wrapper.clear_screen()?;
-    Ok(None)
+    result
 }
 
 

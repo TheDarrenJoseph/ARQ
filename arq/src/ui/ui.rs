@@ -13,8 +13,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use std::io;
 use log::{debug, info};
-use termion::event::Key;
-use termion::input::TermRead;
+use crossterm::event::KeyCode;
 use crate::widget::stateful::map_widget::MapWidget;
 
 pub struct UI {

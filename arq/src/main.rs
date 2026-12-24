@@ -4,8 +4,6 @@ use crate::engine::TurnOutcome;
 use std::io;
 use log::info;
 use ratatui::backend::CrosstermBackend;
-use termion::input::TermRead;
-use termion::raw::RawTerminal;
 use crate::engine::engine_helpers::menu::menu_command;
 use crate::engine::game_engine::{build_game_engine, GameEngine};
 use crate::error::errors::ErrorWrapper;
@@ -31,9 +29,8 @@ mod sound;
 pub mod map;
 
 async fn begin() -> Result<(), ErrorWrapper> {
-    let game_engine: Result<GameEngine<CrosstermBackend<RawTerminal<std::io::Stdout>>>, ErrorWrapper>;
     let terminal_manager = terminal::terminal_manager::init().unwrap();
-    game_engine = build_game_engine(terminal_manager);
+    let game_engine = build_game_engine(terminal_manager);
     let mut engine = game_engine.unwrap();
 
     // Start the thread for input handling / event messaging
@@ -92,7 +89,6 @@ async fn begin() -> Result<(), ErrorWrapper> {
     // Just in case we didn't shutdown properly and end up here..
     engine.ui_wrapper.terminal_event_handler.shutdown().await;
 
-    engine.ui_wrapper.terminal_manager.clear_screen().expect("Failed to clear screen");
     ratatui::restore();
     Ok(())
 }

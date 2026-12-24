@@ -1,31 +1,28 @@
 use std::sync::{Arc, RwLock};
 
-use rodio::{OutputStream, Sink};
+use rodio::{MixerDeviceSink, Player};
 
 pub struct AudioSink {
-    os : Option<Arc<OutputStream>>,
-    sink: Option<Arc<RwLock<Sink>>>
+    device_sink: Option<Arc<MixerDeviceSink>>,
+    player: Option<Arc<RwLock<Player>>>
 }
 
 impl AudioSink {
     pub fn new() -> AudioSink {
-        AudioSink { os:None, sink: None }
+        AudioSink { device_sink:None, player: None }
     }
-
-    pub fn get_sink(&self) -> &Option<Arc<RwLock<Sink>>> {
-        &self.sink
+    pub fn set_device_sink(&mut self, os: Option<Arc<MixerDeviceSink>>) {
+        self.device_sink = os;
     }
-
-    pub fn set_os(&mut self, os: Option<Arc<OutputStream>>) {
-        self.os = os;
+    pub fn get_player(&self) -> &Option<Arc<RwLock<Player>>> {
+        &self.player
     }
-
-    pub fn set_sink(&mut self, sink: Option<Arc<RwLock<Sink>>>) {
-        self.sink = sink;
+    pub fn set_player(&mut self, sink: Option<Arc<RwLock<Player>>>) {
+        self.player = sink;
     }
-
+    
     pub fn pause(&mut self) {
-        if let Some(sink) = &self.get_sink() {
+        if let Some(sink) = &self.get_player() {
             let writeable = sink.write();
             if let Ok(w) = writeable{
                 w.pause();
@@ -38,7 +35,7 @@ impl AudioSink {
     }
 
     pub fn play(&mut self) {
-        if let Some(sink) = &self.get_sink() {
+        if let Some(sink) = &self.get_player() {
             let writeable = sink.write();
             if let Ok(w) = writeable{
                 w.play();
@@ -51,7 +48,7 @@ impl AudioSink {
     }
 
     pub fn configure(&mut self, volume: u32) {
-        if let Some(sink) = &self.get_sink() {
+        if let Some(sink) = &self.get_player() {
             let writeable = sink.write();
             if let Ok(w) = writeable{
                 log::info!("Handling background music...");

@@ -1,7 +1,7 @@
 use crate::global_flags::ENTER_KEY;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Borders, List, ListItem};
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 pub struct Menu {
     pub menu_titles: Vec<String>,
@@ -18,7 +18,7 @@ pub trait ToList {
 pub trait Selection {
     fn select_up(&mut self);
     fn select_down(&mut self);
-    fn handle_input(&mut self, key: termion::event::Key);
+    fn handle_input(&mut self, key: crossterm::event::KeyCode);
 }
 
 impl ToList for Menu {
@@ -51,25 +51,25 @@ impl Selection for Menu {
         }
     }
 
-    fn handle_input(&mut self, key: termion::event::Key) {
+    fn handle_input(&mut self, key: crossterm::event::KeyCode) {
         self.selected = false;
         match key {
-            //Key::Esc => {
+            //KeyCode::Esc => {
             //    self.exit = true;
             //}
             ENTER_KEY => {
                 self.selected = true;
             }
-            Key::Char(c) => {
+            KeyCode::Char(c) => {
                 log::info!("Inputted: '{}'", c);
             }
-            Key::Up => {
+            KeyCode::Up => {
                 self.select_up();
             }
-            Key::Down => {
+            KeyCode::Down => {
                 self.select_down();
             }
-            Key::Right => {
+            KeyCode::Right => {
                 self.selected = true;
             }
             _ => {

@@ -4,20 +4,20 @@ use crate::ui::bindings::inventory_bindings::InventoryKeyBindings;
 use crate::ui::bindings::look_bindings::LookKeyBindings;
 use crate::ui::bindings::open_bindings::OpenKeyBindings;
 use std::collections::HashMap;
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
-pub(crate) fn key_to_side(key : Key) -> Option<Side> {
+pub(crate) fn key_to_side(key : KeyCode) -> Option<Side> {
     return match key {
-        Key::Up | Key::Char('w')=> {
+        KeyCode::Up | KeyCode::Char('w')=> {
             Some(Side::TOP)
         },
-        Key::Down | Key::Char('s') => {
+        KeyCode::Down | KeyCode::Char('s') => {
             Some(Side::BOTTOM)
         },
-        Key::Left | Key::Char('a') => {
+        KeyCode::Left | KeyCode::Char('a') => {
             Some(Side::LEFT)
         },
-        Key::Right | Key::Char('d') => {
+        KeyCode::Right | KeyCode::Char('d') => {
             Some(Side::RIGHT)
         },
         _ => {
@@ -27,8 +27,8 @@ pub(crate) fn key_to_side(key : Key) -> Option<Side> {
 }
 
 pub trait KeyBindings<T> {
-    fn get_bindings(&self) -> &HashMap<Key, T>;
-    fn get_input(&self, key: Key) -> Option<&T>;
+    fn get_bindings(&self) -> &HashMap<KeyCode, T>;
+    fn get_input(&self, key: KeyCode) -> Option<&T>;
 }
 
 

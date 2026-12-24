@@ -3,7 +3,7 @@ use crate::map::position::Side::{BOTTOM, LEFT, RIGHT, TOP};
 use crate::ui::bindings::action_bindings::PlayerAction::{DevBeginCombat, Escape, LookAround, MovePlayer, OpenNearby, ShowCharacterInfo};
 use crate::ui::bindings::input_bindings::KeyBindings;
 use std::collections::HashMap;
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 #[derive(Debug, Clone)]
 pub enum PlayerAction {
@@ -17,29 +17,29 @@ pub enum PlayerAction {
 
 #[derive(Debug, Clone)]
 pub struct ActionKeyBindings {
-   pub bindings : HashMap<Key, PlayerAction>
+   pub bindings : HashMap<KeyCode, PlayerAction>
 }
 
 pub fn build_default_action_keybindings() -> ActionKeyBindings {
     let mut bindings = HashMap::new();
-    bindings.insert(Key::Esc, Escape);
-    bindings.insert(Key::Char('c'), DevBeginCombat);
-    bindings.insert(Key::Char('i'), ShowCharacterInfo);
-    bindings.insert(Key::Char('k'), LookAround);
-    bindings.insert(Key::Char('o'), OpenNearby);
+    bindings.insert(KeyCode::Esc, Escape);
+    bindings.insert(KeyCode::Char('c'), DevBeginCombat);
+    bindings.insert(KeyCode::Char('i'), ShowCharacterInfo);
+    bindings.insert(KeyCode::Char('k'), LookAround);
+    bindings.insert(KeyCode::Char('o'), OpenNearby);
     
     
     // Player movement bindings (arrows)
-    bindings.insert(Key::Up, MovePlayer(TOP));
-    bindings.insert(Key::Down, MovePlayer(BOTTOM));
-    bindings.insert(Key::Left, MovePlayer(LEFT));
-    bindings.insert(Key::Right, MovePlayer(RIGHT));
+    bindings.insert(KeyCode::Up, MovePlayer(TOP));
+    bindings.insert(KeyCode::Down, MovePlayer(BOTTOM));
+    bindings.insert(KeyCode::Left, MovePlayer(LEFT));
+    bindings.insert(KeyCode::Right, MovePlayer(RIGHT));
     
     // Player movement bindings (WASD)
-    bindings.insert(Key::Char('w'), MovePlayer(TOP));
-    bindings.insert(Key::Char('s'), MovePlayer(BOTTOM));
-    bindings.insert(Key::Char('a'), MovePlayer(LEFT));
-    bindings.insert(Key::Char('d'), MovePlayer(RIGHT));
+    bindings.insert(KeyCode::Char('w'), MovePlayer(TOP));
+    bindings.insert(KeyCode::Char('s'), MovePlayer(BOTTOM));
+    bindings.insert(KeyCode::Char('a'), MovePlayer(LEFT));
+    bindings.insert(KeyCode::Char('d'), MovePlayer(RIGHT));
 
     ActionKeyBindings {
         bindings
@@ -47,11 +47,11 @@ pub fn build_default_action_keybindings() -> ActionKeyBindings {
 }
 
 impl KeyBindings<PlayerAction> for ActionKeyBindings {
-    fn get_bindings(&self) -> &HashMap<Key, PlayerAction> {
+    fn get_bindings(&self) -> &HashMap<KeyCode, PlayerAction> {
        &self.bindings
     }
 
-    fn get_input(&self, key: Key) -> Option<&PlayerAction> {
+    fn get_input(&self, key: KeyCode) -> Option<&PlayerAction> {
         self.get_bindings().get(&key)
     }
 }

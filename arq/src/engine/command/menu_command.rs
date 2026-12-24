@@ -3,13 +3,12 @@ use crate::menu::Selection;
 use crate::menu::ToList;
 use std::convert::TryFrom;
 use crate::menu::Menu;
-use termion::input::TermRead;
 use std::io;
+use crossterm::event::{Event, KeyCode};
 use log::info;
 use ratatui::CompletedFrame;
 use ratatui::layout::Rect;
 use ratatui::widgets::ListState;
-use termion::event::Key;
 use tokio::net::unix::uid_t;
 use crate::engine::command::command::Command;
 use crate::engine::event::event::UIEventHandler;
@@ -39,7 +38,6 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
     async fn execute(&mut self) ->  Result<Option<MenuChoice>, ErrorWrapper> {
         self.engine.update_from_settings().expect("Failed to update from settings");
         let game_running= self.engine.is_game_running();
-        self.engine.ui_wrapper.clear_screen()?;
 
         // Hide additional widgets when paused
         self.engine.ui_wrapper.ui.render_additional = false;
@@ -150,11 +148,11 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
            if let Some(e) = self.engine.ui_wrapper.terminal_event_handler.receiver.recv().await {
                data.handle_event(e.clone()).await;
                match e {
-                   UIEvent::Termion(termion_event) => {
-                       match termion_event {
-                           termion::event::Event::Key(key) => {
-                               match key {
-                                   Key::Esc => {
+                   UIEvent::Terminal(terminal_event) => {
+                       match terminal_event {
+                           Event::Key(ke) => {
+                               match ke.code {
+                                   KeyCode::Esc => {
                                        return Ok(())
                                    }
                                    _ => {

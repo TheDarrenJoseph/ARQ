@@ -41,7 +41,6 @@ impl<'a, B: ratatui::backend::Backend + Send> DialogCommand<'_, B> {
 
     fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
         let message = self.message.clone();
-        self.terminal_manager.clear_screen().expect("The screen should have been cleared");
         return Ok(self.terminal_manager.draw(|frame| {
 
             // First check for the minimum space and center the dialog

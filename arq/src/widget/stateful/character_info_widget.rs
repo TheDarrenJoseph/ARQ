@@ -12,7 +12,7 @@ use ratatui::layout::Rect;
 use ratatui::prelude::{Color, Line, Modifier, StatefulWidget, Style};
 use ratatui::symbols::line::VERTICAL;
 use ratatui::widgets::{Block, Borders, Tabs, Widget};
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use uuid::Uuid;
@@ -141,13 +141,13 @@ impl UIEventHandler for CharacterInfoWidgetData {
 
         match event.clone() {
             // Changing tabs
-            UIEvent::Termion(termion_event) => {
-                match termion_event {
-                    termion::event::Event::Key(key) => {
-                        match key {
+            UIEvent::Terminal(terminal_event) => {
+                match terminal_event {
+                    Event::Key(ke) => {
+                        match ke.code {
                             // These are key specific as they are not attached to events and thus are purely UI controls for the widget
                             // These may move into some bindings in future to make them dynamic instead of hardcoded
-                            Key::Right => {
+                            KeyCode::Right => {
                                 let tab_choices = Tab::values();
                                 let tab_index = tab_choices.iter().position(|t| t.tab_choice == self.tab_choice).unwrap();
 

@@ -1,3 +1,4 @@
+use rand::RngExt;
 use rand::distr::{Distribution, StandardUniform};
 use rand::Rng;
 use ratatui::layout::{Rect, Size};
@@ -275,7 +276,7 @@ pub enum Side {
 
 impl Distribution<Side> for StandardUniform {
     fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> Side {
-        match rng.gen_range(0..=3) {
+        match rng.random_range(0..=3) {
             0 => Side::LEFT,
             1 => Side::RIGHT,
             2 => Side::TOP,

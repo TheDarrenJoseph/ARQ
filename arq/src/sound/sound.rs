@@ -8,7 +8,7 @@ use log::{error, info};
 use rand::seq::IteratorRandom;
 use rand::{Rng, SeedableRng};
 use rand_pcg::Pcg64;
-use rodio::{Decoder, OutputStream, Sink};
+use rodio::{Decoder, DeviceSinkBuilder, Player};
 use tokio::task;
 
 use crate::sound::audio_sink::AudioSink;
@@ -45,7 +45,7 @@ pub fn pick_background_track(paths: &mut ReadDir, rng: &mut impl Rng) -> Result<
     }
 }
 
-pub async fn handle_background_music(sink_arc: Arc<RwLock<Sink>>) {
+pub async fn handle_background_music(sink_arc: Arc<RwLock<Player>>) {
     // Check the music state every 60s 
     let tick_rate = Duration::from_secs_f64(60f64);
     let mut interval = tokio::time::interval(tick_rate);
@@ -53,7 +53,7 @@ pub async fn handle_background_music(sink_arc: Arc<RwLock<Sink>>) {
     loop {
         if sink_arc.write().unwrap().empty() {
             let mut paths = fs::read_dir(RESOURCE_MUSIC_BACKGROUND_FOLDER).unwrap();
-            let mut rng = Pcg64::from_os_rng();
+            let mut rng = rand::make_rng::<Pcg64>();
             match pick_background_track(&mut paths, &mut rng) {
                 Ok(track) => {
                     let decoder = Decoder::new_mp3(track).unwrap();
@@ -75,13 +75,16 @@ impl SoundSinks {
 
     pub fn setup_background_music(&mut self) {
         log::info!("Starting background music..");
-        let (stream, stream_handle) = OutputStream::try_default().unwrap();
-        self.bg_sink.set_os(Some(Arc::new(stream)));
-        let sink_arc = Arc::new(RwLock::new(Sink::try_new(&stream_handle).unwrap()));
-        self.bg_sink.set_sink(Some(sink_arc.clone()));
+        let device_sink = DeviceSinkBuilder::open_default_sink().unwrap();
+
+        let player = Player::connect_new(device_sink.mixer());
+        let device_sink_arc = Arc::new(device_sink);
+        self.bg_sink.set_device_sink(Some(device_sink_arc));
+        let player_arc = Arc::new(RwLock::new(player));
+        self.bg_sink.set_player(Some(player_arc.clone()));
         
         task::spawn(async {
-            handle_background_music(sink_arc).await
+            handle_background_music(player_arc).await
         });
     }
     pub fn get_bg_sink_mut(&mut self) -> &mut AudioSink {

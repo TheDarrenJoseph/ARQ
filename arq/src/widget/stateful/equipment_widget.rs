@@ -3,7 +3,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::prelude::StatefulWidget;
 use ratatui::widgets::{Block, Borders};
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 use crate::character::equipment::{Equipment, EquipmentSlotItem};
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::UIEvent;
@@ -56,16 +56,16 @@ impl UIEventHandler for EquipmentWidgetData {
     async fn handle_event(&mut self, event: UIEvent) {
         log::debug!("[container_widget] Handling event: {:?}", event.name());
         match event {
-            UIEvent::Termion(termion_event) => {
-                match termion_event {
-                    termion::event::Event::Key(key) => {
-                        match key {
+            UIEvent::Terminal(terminal_event) => {
+                match terminal_event {
+                    Event::Key(ke) => {
+                        match ke.code {
                             // These are key specific as they are not attached to events and thus are purely UI controls for the widget
                             // These may move into some bindings in future to make them dynamic instead of hardcoded
-                            Key::Up => {
+                            KeyCode::Up => {
                                 self.move_selection_up();
                             },
-                            Key::Down => {
+                            KeyCode::Down => {
                                 self.move_selection_down();
                             },
                             _ => {}

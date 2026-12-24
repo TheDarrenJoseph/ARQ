@@ -6,7 +6,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::prelude::StatefulWidget;
 use ratatui::widgets::{Block, Borders};
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 use crate::character::{determine_class, Character, Class};
 use crate::character::stats::attributes::all_attributes;
 use crate::engine::event::event::UIEventHandler;
@@ -240,11 +240,11 @@ impl UIEventHandler for CharacterDetailsWidgetData {
         // });
 
         match event {
-            UIEvent::Termion(termion_event) => {
-                match termion_event {
-                    termion::event::Event::Key(key) => {
-                        match key {
-                            Key::Esc => {
+            UIEvent::Terminal(terminal_event) => {
+                match terminal_event {
+                    Event::Key(ke) => {
+                        match ke.code {
+                            KeyCode::Esc => {
                                 // TODO close event?
                                 return;
                             },
@@ -286,7 +286,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Backspace => {
+                            KeyCode::Backspace => {
                                 match selected_widget {
                                     Some(widget) => {
                                         match widget {
@@ -300,7 +300,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Down => {
+                            KeyCode::Down => {
                                 match selected_widget {
                                     Some(widget) => {
                                         match widget {
@@ -321,7 +321,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Up => {
+                            KeyCode::Up => {
                                 match selected_widget {
                                     Some(widget) => {
                                         match widget {
@@ -342,7 +342,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Right => {
+                            KeyCode::Right => {
                                 match selected_widget {
                                     Some(widget) => {
                                         match widget {
@@ -362,7 +362,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Left => {
+                            KeyCode::Left => {
                                 match selected_widget {
                                     Some(widget) => {
                                         match widget {
@@ -382,7 +382,7 @@ impl UIEventHandler for CharacterDetailsWidgetData {
                                     None => {}
                                 }
                             },
-                            Key::Char(c) => {
+                            KeyCode::Char(c) => {
                                 // For view mode, tab should exit
                                 if c == horizontal_tab && self.view_mode == ViewMode::VIEW {
                                     // TODO exit event???

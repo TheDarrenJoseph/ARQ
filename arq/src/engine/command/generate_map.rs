@@ -12,7 +12,6 @@ use futures::FutureExt;
 use log::info;
 use std::future::Future;
 use std::io;
-use termion::input::TermRead;
 use tokio::join;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::spawn_blocking;

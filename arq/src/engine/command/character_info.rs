@@ -1,3 +1,4 @@
+use crossterm::event::KeyCode;
 use crate::engine::event::event::UIEventHandler;
 use crate::widget::stateful::container_choice_widget::build_container_choice_widget_data;
 use crate::engine::command::command::Command;
@@ -28,7 +29,6 @@ use crate::widget::stateful::container_choice_widget::{ContainerChoice, Containe
 use crate::widget::stateful::container_widget::{ContainerWidget, ContainerWidgetData};
 use crate::widget::{StandardWidgetType, StatefulWidgetType};
 use log::{debug, error, info};
-use termion::event::Key;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use crate::character::equipment::Equipment;
@@ -550,12 +550,12 @@ fn build_container_widget_data(container: Container, ui_areas: UIAreas, containe
 
     // These are the usage commands available specifically to the character info command relating to the container widget
     let commands: Vec<UsageCommand> = vec![
-        UsageCommand::for_container_event(Key::Char('o'), String::from("open"), OpenedContainerEventType::OpenContainer),
-        UsageCommand::for_container_event(Key::Char('d'), String::from("drop"), OpenedContainerEventType::DropItems),
-        UsageCommand::for_container_event(Key::Char('m'), String::from("move"), OpenedContainerEventType::MoveItems),
-        UsageCommand::for_container_event(Key::Char('c'), String::from("move-to-container"), OpenedContainerEventType::ShowMoveContainerChoices),
-        UsageCommand::for_container_event(Key::Char('e'), String::from("equip"), OpenedContainerEventType::EquipItems),
-        UsageCommand::for_container_event(Key::Esc, String::from("close"), OpenedContainerEventType::Close),
+        UsageCommand::for_container_event(KeyCode::Char('o'), String::from("open"), OpenedContainerEventType::OpenContainer),
+        UsageCommand::for_container_event(KeyCode::Char('d'), String::from("drop"), OpenedContainerEventType::DropItems),
+        UsageCommand::for_container_event(KeyCode::Char('m'), String::from("move"), OpenedContainerEventType::MoveItems),
+        UsageCommand::for_container_event(KeyCode::Char('c'), String::from("move-to-container"), OpenedContainerEventType::ShowMoveContainerChoices),
+        UsageCommand::for_container_event(KeyCode::Char('e'), String::from("equip"), OpenedContainerEventType::EquipItems),
+        UsageCommand::for_container_event(KeyCode::Esc, String::from("close"), OpenedContainerEventType::Close),
     ];
 
     ContainerWidgetData {

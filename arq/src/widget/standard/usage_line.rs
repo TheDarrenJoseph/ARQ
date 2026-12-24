@@ -3,29 +3,29 @@ use crate::util::describe_key;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::prelude::{Style, Widget};
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 #[derive(Eq)]
 #[derive(PartialEq)]
 #[derive(Debug)]
 #[derive(Clone)]
 pub struct UsageCommand  {
-    pub key : Key,
+    pub key : KeyCode,
     pub description : String,
     // If needed, we can indicate the opened container event type to use for this
     pub opened_container_event_type: Option<OpenedContainerEventType>
 }
 
 impl UsageCommand {
-    pub const fn new(key: Key, description: String) -> Self {
+    pub const fn new(key: KeyCode, description: String) -> Self {
         UsageCommand { key, description, opened_container_event_type: None }
     }
 
-    pub const fn for_container_event(key: Key, description: String, opened_container_event_type: OpenedContainerEventType) -> Self {
+    pub const fn for_container_event(key: KeyCode, description: String, opened_container_event_type: OpenedContainerEventType) -> Self {
         UsageCommand { key, description, opened_container_event_type: Some(opened_container_event_type) }
     }
 
-    pub fn get_key(self) -> Key {
+    pub fn get_key(self) -> KeyCode {
         self.key
     }
     pub fn get_description(self) -> String {
@@ -67,9 +67,9 @@ impl UsageLineWidget {
 
     fn default_commands() -> Vec<UsageCommand> {
         vec![
-            UsageCommand::new(Key::Char('i'), String::from("Inventory")),
-            UsageCommand::new(Key::Char('o'), String::from("Open")),
-            UsageCommand::new(Key::Char('k'), String::from("Look"))
+            UsageCommand::new(KeyCode::Char('i'), String::from("Inventory")),
+            UsageCommand::new(KeyCode::Char('o'), String::from("Open")),
+            UsageCommand::new(KeyCode::Char('k'), String::from("Look"))
         ]
     }
     

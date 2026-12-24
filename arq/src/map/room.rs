@@ -1,3 +1,4 @@
+use rand::RngExt;
 use rand::rngs::ThreadRng;
 use rand::Rng;
 use uuid::Uuid;
@@ -42,8 +43,8 @@ impl Room {
         let inside_area = self.get_inside_area();
         let size_x = inside_area.get_size_x();
         let size_y = inside_area.get_size_y();
-        let random_x: u16 = rng.gen_range(0..size_x) as u16;
-        let random_y: u16 = rng.gen_range(0..size_y) as u16;
+        let random_x: u16 = rng.random_range(0..size_x) as u16;
+        let random_y: u16 = rng.random_range(0..size_y) as u16;
         let random_pos = Position { x: inside_area.start_position.x.clone() + random_x, y: inside_area.start_position.y.clone() + random_y };
         return random_pos;
     }

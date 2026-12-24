@@ -7,16 +7,15 @@ edition = "2018"
 # Core Dependencies
 # Updating these can be more involved, use caution
 ratatui = "0.30"
-termion = "4.0"
-crossterm = "0.29.0"
+crossterm = { version = "0.29", features = ["event-stream"] }
 tokio = { version = "1.55", features = ["full"] }
 tokio-util = "0.7"
 rodio = "0.23"
 
 # Randomiser dependencies (Update these together)
-rand = "0.9.1"
-rand_seeder = "0.4"
-rand_pcg = "0.9"
+rand = "0.10"
+rand_seeder = "0.5"
+rand_pcg = "0.10"
 
 # General utilities
 log = "0.4"

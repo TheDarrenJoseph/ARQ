@@ -21,7 +21,6 @@ pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mu
         let result = check_display_size(Some(frame_size));
         match result {
             Err(_e) => {
-                terminal_manager.terminal.clear().expect("Terminal failed to clear!");
                 let error_paragraph = build_paragraph_multi(
                     vec![String::from(
                         "Window too small."),

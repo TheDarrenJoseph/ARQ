@@ -9,7 +9,7 @@ use crate::widget::StatefulWidgetType;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::StatefulWidget;
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 
 #[derive(Debug, Clone)]
 pub struct FormWidget {}
@@ -65,11 +65,11 @@ impl UIEventHandler for FormWidgetData {
         match target_widget {
             Some(widget) => {
                 match ui_event {
-                    UIEvent::Termion(termion_event) => {
-                        match termion_event {
-                            termion::event::Event::Key(key) => {
-                                match key {
-                                    Key::Down => {
+                    UIEvent::Terminal(terminal_event) => {
+                        match terminal_event {
+                            Event::Key(ke) => {
+                                match ke.code {
+                                    KeyCode::Down => {
                                         // Check for anything currently busy with focus
                                         match widget {
                                             StatefulWidgetType::Dropdown(state) => {
@@ -83,7 +83,7 @@ impl UIEventHandler for FormWidgetData {
                                         // Move down to the next widget in the form
                                         self.widget_list.next_widget();
                                     }
-                                    Key::Up => {
+                                    KeyCode::Up => {
                                         // Check for anything currently busy with focus
                                         match widget {
                                             StatefulWidgetType::Dropdown(state) => {
@@ -105,16 +105,16 @@ impl UIEventHandler for FormWidgetData {
                                         }
                                         _ => {}
                                     },
-                                    Key::Backspace => match widget {
+                                    KeyCode::Backspace => match widget {
                                         StatefulWidgetType::Text(state) => {
                                             state.delete_char();
                                         }
                                         _ => {}
                                     },
-                                    Key::Esc => {
+                                    KeyCode::Esc => {
                                         return;
                                     }
-                                    Key::Char(c) => match widget {
+                                    KeyCode::Char(c) => match widget {
                                         StatefulWidgetType::Text(state) => {
                                             state.add_char(c);
                                             log::info!(
@@ -124,7 +124,7 @@ impl UIEventHandler for FormWidgetData {
                                         }
                                         _ => {}
                                     },
-                                    Key::Left => match widget {
+                                    KeyCode::Left => match widget {
                                         StatefulWidgetType::Number(state) => {
                                             if state.editable {
                                                 state.decrement()
@@ -132,7 +132,7 @@ impl UIEventHandler for FormWidgetData {
                                         }
                                         _ => {}
                                     },
-                                    Key::Right => match widget {
+                                    KeyCode::Right => match widget {
                                         StatefulWidgetType::Number(state) => {
                                             if state.editable {
                                                 state.increment()

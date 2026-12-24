@@ -1,5 +1,4 @@
-use termion::event::Key;
-
+use crossterm::event::KeyCode;
 use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::{AllKeyBindings, KeyBindings};
 
@@ -15,7 +14,7 @@ impl InputHandler {
             keybindings
         }
     }
-    pub async fn handle_input(&mut self, key : Key) -> Option<PlayerAction> {
+    pub async fn handle_input(&mut self, key : KeyCode) -> Option<PlayerAction> {
         let action_bindings = &self.keybindings.action_key_bindings;
         let action_input = action_bindings.get_input(key);
 
@@ -29,9 +28,7 @@ impl InputHandler {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
-
-    use termion::event::Key;
-
+    use crossterm::event::KeyCode;
     use crate::character::builder::character_builder::{CharacterBuilder, CharacterPattern};
 
     use crate::engine::game_engine::*;
@@ -58,7 +55,7 @@ mod tests {
         map_tiles
     }
 
-    async fn test_movement_input(levels: Levels, start_position: Position, input: Vec<Key>, expected_end_position : Position) {
+    async fn test_movement_input(levels: Levels, start_position: Position, input: Vec<KeyCode>, expected_end_position : Position) {
         // GIVEN a game engine with a 3x3 grid of tiles
         let _tile_library = build_library();
         let terminal_manager = terminal_manager::init_test(MIN_RESOLUTION).unwrap();
@@ -118,7 +115,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move down
-        let input = vec![Key::Down];
+        let input = vec![KeyCode::Down];
         // THEN we expect the player's position to be updated to the other corridor tile
         let expected_end_position = Position{x:1, y: 2};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -150,7 +147,7 @@ mod tests {
             .build(String::from("Test Player"));
         let levels = build_test_levels(map, player);
         // WHEN we attempt to move down
-        let input = vec![Key::Down];
+        let input = vec![KeyCode::Down];
         // THEN we expect the player's position to remain unchanged
         let expected_end_position = Position{x:1, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -183,7 +180,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move up
-        let input = vec![Key::Up];
+        let input = vec![KeyCode::Up];
         // THEN we expect the player's position to be updated to the other corridor tile
         let expected_end_position = Position{x:1, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -215,7 +212,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move up
-        let input = vec![Key::Up];
+        let input = vec![KeyCode::Up];
         // THEN we expect the player's position to remain unchanged
         let expected_end_position = Position{x:1, y: 2};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -248,7 +245,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move left
-        let input = vec![Key::Left];
+        let input = vec![KeyCode::Left];
         // THEN we expect the player's position to be updated to the other corridor tile
         let expected_end_position = Position{x:0, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -280,7 +277,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move left
-        let input = vec![Key::Left];
+        let input = vec![KeyCode::Left];
         // THEN we expect the player's position to remain unchanged
         let expected_end_position = Position{x:1, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -313,7 +310,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move right
-        let input = vec![Key::Right];
+        let input = vec![KeyCode::Right];
         // THEN we expect the player's position to be updated to the other corridor tile
         let expected_end_position = Position{x:2, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;
@@ -345,7 +342,7 @@ mod tests {
         let levels = build_test_levels(map, player);
 
         // WHEN we attempt to move right
-        let input = vec![Key::Right];
+        let input = vec![KeyCode::Right];
         // THEN we expect the player's position to remain unchanged
         let expected_end_position = Position{x:1, y: 1};
         test_movement_input(levels, start_position, input, expected_end_position).await;

@@ -3,7 +3,7 @@ use crate::map::position::Side;
 use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::bindings::open_bindings::OpenInput::{OpenDown, OpenLeft, OpenRight, OpenUp};
 use std::collections::HashMap;
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 #[derive(Debug, Clone)]
 pub enum OpenInput {
@@ -16,24 +16,24 @@ pub enum OpenInput {
 
 #[derive(Debug, Clone)]
 pub struct OpenKeyBindings {
-    bindings : HashMap<Key, OpenInput>
+    bindings : HashMap<KeyCode, OpenInput>
 }
 
 pub fn build_default_open_keybindings() -> OpenKeyBindings {
     let mut bindings = HashMap::new();
-    bindings.insert(Key::Char('o'), OpenCenter);
+    bindings.insert(KeyCode::Char('o'), OpenCenter);
 
-    bindings.insert(Key::Up, OpenUp);
-    bindings.insert(Key::Char('w'), OpenUp);
+    bindings.insert(KeyCode::Up, OpenUp);
+    bindings.insert(KeyCode::Char('w'), OpenUp);
 
-    bindings.insert(Key::Down, OpenDown);
-    bindings.insert(Key::Char('a'), OpenDown);
+    bindings.insert(KeyCode::Down, OpenDown);
+    bindings.insert(KeyCode::Char('a'), OpenDown);
 
-    bindings.insert(Key::Left, OpenLeft);
-    bindings.insert(Key::Char('s'), OpenLeft);
+    bindings.insert(KeyCode::Left, OpenLeft);
+    bindings.insert(KeyCode::Char('s'), OpenLeft);
 
-    bindings.insert(Key::Right, OpenRight);
-    bindings.insert(Key::Char('d'), OpenRight);
+    bindings.insert(KeyCode::Right, OpenRight);
+    bindings.insert(KeyCode::Char('d'), OpenRight);
 
     OpenKeyBindings {
         bindings
@@ -41,11 +41,11 @@ pub fn build_default_open_keybindings() -> OpenKeyBindings {
 }
 
 impl KeyBindings<OpenInput> for OpenKeyBindings {
-    fn get_bindings(&self) -> &HashMap<Key, OpenInput> {
+    fn get_bindings(&self) -> &HashMap<KeyCode, OpenInput> {
        &self.bindings
     }
 
-    fn get_input(&self, key: Key) -> Option<&OpenInput> {
+    fn get_input(&self, key: KeyCode) -> Option<&OpenInput> {
         self.get_bindings().get(&key)
     }
 }

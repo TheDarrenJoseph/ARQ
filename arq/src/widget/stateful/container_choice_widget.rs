@@ -18,7 +18,7 @@ use ratatui::layout::Rect;
 use ratatui::prelude::{Modifier, StatefulWidget, Style};
 use ratatui::prelude::Widget;
 use ratatui::widgets::{Block, Borders, Clear};
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use crate::ui::ui_areas::{UIArea, UIAreas, UI_AREA_NAME_MAIN};
@@ -97,8 +97,8 @@ impl ContainerChoiceWidgetData {
             item_list_selection,
             ui_area,
             usage_commands: vec![
-                UsageCommand::for_container_event(Key::Char('\n'), String::from("Select"), OpenedContainerEventType::MoveToContainerChoiceSelection),
-                UsageCommand::for_container_event(Key::Esc, String::from("Cancel"), Close),
+                UsageCommand::for_container_event(KeyCode::Char('\n'), String::from("Select"), OpenedContainerEventType::MoveToContainerChoiceSelection),
+                UsageCommand::for_container_event(KeyCode::Esc, String::from("Cancel"), Close),
             ],
             event_sender: sender,
         }
@@ -135,27 +135,27 @@ impl UIEventHandler for ContainerChoiceWidgetData {
     async fn handle_event(&mut self, event: UIEvent) {
         log::debug!("[container_choice_widget] Handling event: {:?}", event.name());
         match event {
-            UIEvent::Termion(termion_event) => {
-                match termion_event {
-                    termion::event::Event::Key(key) => {
-                        match key {
+            UIEvent::Terminal(terminal_event) => {
+                match terminal_event {
+                    Event::Key(ke) => {
+                        match ke.code {
                             // These are key specific as they are not attached to events and thus are purely UI controls for the widget
                             // These may move into some bindings in future to make them dynamic instead of hardcoded
-                            Key::Up => {
+                            KeyCode::Up => {
                                 self.item_list_selection.move_up();
                             },
-                            Key::Down => {
+                            KeyCode::Down => {
                                 self.item_list_selection.move_down();
                             },
-                            Key::PageUp => {
+                            KeyCode::PageUp => {
                                 self.item_list_selection.page_up();
                             },
-                            Key::PageDown => {
+                            KeyCode::PageDown => {
                                 self.item_list_selection.page_down();
                             },
                             // Check commands tied to character keys
-                            Key::Char(c) => {
-                                let matching_command = self.usage_commands.iter().find(|uc| uc.key == Key::Char(c));
+                            KeyCode::Char(c) => {
+                                let matching_command = self.usage_commands.iter().find(|uc| uc.key == KeyCode::Char(c));
                                 if let Some(uc) = matching_command {
                                     self.handle_usage_command(uc.clone()).await
                                 }

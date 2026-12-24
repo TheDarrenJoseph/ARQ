@@ -1,6 +1,6 @@
 use log::{error, info};
 use rand::distr::StandardUniform;
-use rand::Rng;
+use rand::{Rng, RngExt};
 use rand_pcg::Pcg64;
 use std::collections::HashMap;
 use std::future::Future;
@@ -92,10 +92,10 @@ fn generate_room_containers(rng: &mut Pcg64, room: Room) -> HashMap<Position, Co
     if total_area > 1 {
         let size_x = inside_area.get_size_x();
         let size_y = inside_area.get_size_y();
-        let container_count = rng.gen_range(0..=2);
+        let container_count = rng.random_range(0..=2);
         for _i in 0..container_count {
-            let random_x: u16 = rng.gen_range(0..size_x) as u16;
-            let random_y: u16 = rng.gen_range(0..size_y) as u16;
+            let random_x: u16 = rng.random_range(0..size_x) as u16;
+            let random_y: u16 = rng.random_range(0..size_y) as u16;
             let container_position = Position { x: inside_area.start_position.x.clone() + random_x, y: inside_area.start_position.y.clone() + random_y };
             container_map.insert(container_position, build_dev_chest());
         }
@@ -206,7 +206,7 @@ impl MapGenerator {
         let mut updated_entry_room = None;
         let mut entry_idx : usize = 0;
         while updated_entry_room.is_none() {
-            entry_idx = self.rng.gen_range(0..rooms_len) as usize;
+            entry_idx = self.rng.random_range(0..rooms_len) as usize;
             let entry_room = rooms.get(entry_idx).unwrap().clone();
             log::info!("Adding entry..");
             updated_entry_room = self.add_entry(entry_room);
@@ -217,7 +217,7 @@ impl MapGenerator {
         let mut updated_exit_room = None;
         let mut exit_idx : usize = 0;
         while updated_exit_room.is_none() {
-            exit_idx = self.rng.gen_range(0..rooms_len) as usize;
+            exit_idx = self.rng.random_range(0..rooms_len) as usize;
             let exit_room = rooms.get(exit_idx).unwrap().clone();
             log::info!("Adding exit..");
             updated_exit_room = self.add_exit(exit_room);
@@ -338,7 +338,7 @@ impl MapGenerator {
 
         let mut doors = Vec::new();
 
-        let door_count = self.rng.gen_range(1..=self.max_door_count);
+        let door_count = self.rng.random_range(1..=self.max_door_count);
         let map_area = self.map_area.clone();
         let map_sides = map_area.get_sides();
 
@@ -392,12 +392,12 @@ impl MapGenerator {
         let mut rooms : Vec<Room> = Vec::new();
         self.find_possible_room_positions();
         while total_area_usage_percentage < self.room_area_quota_percentage && self.possible_room_positions.len() > 0 {
-            let random_pos = self.rng.gen_range(0..self.possible_room_positions.len());
+            let random_pos = self.rng.random_range(0..self.possible_room_positions.len());
             let position = *self.possible_room_positions.get(random_pos).unwrap();
 
             // Try each position 2 times with a different size
             for _x in 0..=1 {
-                let size = self.rng.gen_range(self.min_room_size..=self.max_room_size);
+                let size = self.rng.random_range(self.min_room_size..=self.max_room_size);
                 let potential_area = build_square_area(position, size);
                 let mut position_taken = false;
                 for r in &rooms {

@@ -3,7 +3,7 @@
  * Sets the player position to match that
  * Returns the room the player has been moved to (for further spawning decisions)
  */
-use rand::{thread_rng, Rng};
+use rand::{rng, RngExt};
 
 use crate::engine::game_engine::GameEngine;
 use crate::engine::level::LevelChange;
@@ -48,8 +48,8 @@ pub fn respawn_npcs<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine
             let _moved = 0;
             for npc in npcs {
                 // Normal thread RNG / non-reproducible!!
-                let mut rng = thread_rng();
-                let random_room_idx = rng.gen_range(0..non_player_rooms.len() - 1);
+                let mut rng = rand::rng();
+                let random_room_idx = rng.random_range(0..non_player_rooms.len());
                 let chosen_room = non_player_rooms.get(random_room_idx).unwrap();
                 npc.set_position(chosen_room.random_inside_pos(&mut rng));
             }

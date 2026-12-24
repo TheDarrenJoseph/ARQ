@@ -27,10 +27,10 @@ SOFTWARE.
 use crate::engine::combat::CombatTurnChoiceEventType;
 use crate::engine::event::container::OpenedContainerEventData;
 use crate::engine::event::container::OpenedContainerEventType;
+use crossterm::event::{Event, EventStream, KeyCode};
 use log::{debug, error, info};
 use std::time::Duration;
-use termion::event::Key;
-use termion::input::TermRead;
+use futures::StreamExt;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -39,7 +39,7 @@ use tokio_util::sync::CancellationToken;
 pub struct TerminalEventHandler {
     pub(crate) sender: mpsc::UnboundedSender<UIEvent>,
     pub(crate) receiver: mpsc::UnboundedReceiver<UIEvent>,
-    thread_data: Option<TerminalEventThreadData>
+    thread_data: Option<TerminalEventThreadData>,
 }
 
 pub struct EventTask {
@@ -56,72 +56,73 @@ pub enum UIEvent {
     /// fixed frame rate.
     Tick,
     // TODO migrate to crossterm events
-    Termion(termion::event::Event),
-    AppEvent(AppEventType)
+    Terminal(Event),
+    AppEvent(AppEventType),
 }
 
 impl UIEvent {
     pub fn name(&self) -> &str {
         match &self {
-            &UIEvent::Tick => { "Tick" },
-            UIEvent::Termion(te) => {
-                match te {
-                    termion::event::Event::Key(_k) => {
-                        "Key"
-                    },
-                    termion::event::Event::Mouse(_m) => {
-                        "Mouse"
-                    },
-                    termion::event::Event::Unsupported(_u) => {
-                        "Unsupported"
-                    }
+            &UIEvent::Tick => "Tick",
+            UIEvent::Terminal(te) => match te {
+                Event::Key(_k) => "Key",
+                Event::Mouse(_m) => "Mouse",
+                _ => {
+                    "Other"
                 }
             },
             &UIEvent::AppEvent(app_event_type) => {
                 match app_event_type {
                     AppEventType::OpenedContainerEvent(ocet, _) => {
                         match ocet {
-                            OpenedContainerEventType::Close => { "Close " },
-                            OpenedContainerEventType::OpenContainer => { "OpenContainer" },
+                            OpenedContainerEventType::Close => "Close ",
+                            OpenedContainerEventType::OpenContainer => "OpenContainer",
                             //   World Container Events
-                            OpenedContainerEventType::TakeItems => { "TakeItems" },
-                            OpenedContainerEventType::TakeItemsResult => { "TakeItemsResult" },
+                            OpenedContainerEventType::TakeItems => "TakeItems",
+                            OpenedContainerEventType::TakeItemsResult => "TakeItemsResult",
                             //     // Character Inventory Specific Events
-                            OpenedContainerEventType::DropItems => { "DropItems" },
-                            OpenedContainerEventType::DropItemsResult => { "DropItemsResult" },
-                            OpenedContainerEventType::MoveItems => { "MoveItems" },
-                            OpenedContainerEventType::MoveItemsResult => { "MoveItemsResult" },
-                            OpenedContainerEventType::ShowMoveContainerChoices => { "MoveItemsToContainerChoice" }
-                            OpenedContainerEventType::MoveToContainerChoiceSelection => { "MoveItemsToContainerChoiceSelection" }
-                            OpenedContainerEventType::MoveToContainerChoiceResult => { "MoveItemsToContainerChoiceResult" }
+                            OpenedContainerEventType::DropItems => "DropItems",
+                            OpenedContainerEventType::DropItemsResult => "DropItemsResult",
+                            OpenedContainerEventType::MoveItems => "MoveItems",
+                            OpenedContainerEventType::MoveItemsResult => "MoveItemsResult",
+                            OpenedContainerEventType::ShowMoveContainerChoices => {
+                                "MoveItemsToContainerChoice"
+                            }
+                            OpenedContainerEventType::MoveToContainerChoiceSelection => {
+                                "MoveItemsToContainerChoiceSelection"
+                            }
+                            OpenedContainerEventType::MoveToContainerChoiceResult => {
+                                "MoveItemsToContainerChoiceResult"
+                            }
                             // Part of item equipment selection
-                            OpenedContainerEventType::EquipItems => { "EquipItems" },
-                            OpenedContainerEventType::EquipItemsResult => { "EquipItemsResult" }
-                        }
-                    },
-                    AppEventType::CombatTurnChoice(ctc) => {
-                        match ctc {
-                            CombatTurnChoiceEventType::ATTACK(_) => { "Attack" },
-                            CombatTurnChoiceEventType::FLEE => { "Flee" }
+                            OpenedContainerEventType::EquipItems => "EquipItems",
+                            OpenedContainerEventType::EquipItemsResult => "EquipItemsResult",
                         }
                     }
+                    AppEventType::CombatTurnChoice(ctc) => match ctc {
+                        CombatTurnChoiceEventType::ATTACK(_) => "Attack",
+                        CombatTurnChoiceEventType::FLEE => "Flee",
+                    },
                 }
             }
         }
     }
 }
 
-
 #[derive(Debug, Clone)]
 pub enum AppEventType {
     OpenedContainerEvent(OpenedContainerEventType, Option<OpenedContainerEventData>),
-    CombatTurnChoice(CombatTurnChoiceEventType)
+    CombatTurnChoice(CombatTurnChoiceEventType),
 }
 
 impl TerminalEventHandler {
     pub fn new() -> TerminalEventHandler {
         let (sender, receiver) = mpsc::unbounded_channel();
-        TerminalEventHandler { sender, receiver, thread_data: None }
+        TerminalEventHandler {
+            sender,
+            receiver,
+            thread_data: None,
+        }
     }
 
     pub fn spawn_thread(&mut self) {
@@ -133,17 +134,13 @@ impl TerminalEventHandler {
         let cancellation_token = CancellationToken::new();
 
         info!("Spawning event handler thread");
-        let task = EventTask::new(
-            cancellation_token.clone(),
-            self.sender.clone()
-        );
+        let task = EventTask::new(cancellation_token.clone(), self.sender.clone());
         let join_handle = tokio::spawn(async { task.run().await });
 
-        self.thread_data = Some(
-            TerminalEventThreadData {
-                cancellation_token,
-                join_handle
-            });
+        self.thread_data = Some(TerminalEventThreadData {
+            cancellation_token,
+            join_handle,
+        });
     }
 
     pub async fn shutdown(&mut self) {
@@ -158,70 +155,72 @@ impl TerminalEventHandler {
         }
     }
 
-
-    pub async fn next_key(&mut self) -> Option<Key> {
-        if let Some(e) = self.receiver.recv().await {
+    pub async fn next_key(&mut self) -> Option<KeyCode> {
+        while let Some(e) = self.receiver.recv().await {
             match e {
-                UIEvent::Termion(termion_event) => {
-                    match termion_event {
-                        termion::event::Event::Key(key) => {
-                            return Some(key)
-                        },
-                        _ => {}
-                    }
+                UIEvent::Terminal(terminal_event) => match terminal_event {
+                    Event::Key(key) => return Some(key.code),
+                    _ => {}
                 },
                 _ => {}
             }
         }
-        return None
+        return None;
     }
 }
 
 #[derive(Debug)]
 pub struct TerminalEventThreadData {
     pub cancellation_token: CancellationToken,
-    pub join_handle: JoinHandle<()>
+    pub join_handle: JoinHandle<()>,
 }
 
 impl EventTask {
-    pub fn new(cancellation_token: CancellationToken, sender: mpsc::UnboundedSender<UIEvent>) -> Self {
+    pub fn new(
+        cancellation_token: CancellationToken,
+        sender: mpsc::UnboundedSender<UIEvent>,
+    ) -> Self {
         Self {
             cancellation_token,
-            sender
+            sender,
         }
     }
 
     pub(crate) async fn run(self) {
         let tick_rate = Duration::from_secs_f64(0.1f64);
         let mut tick = tokio::time::interval(tick_rate);
-        let mut events = termion::async_stdin().events();
+        let mut events = EventStream::new();
 
         loop {
-            if self.cancellation_token.is_cancelled() {
-                info!("Event Task cancelled");
-                return;
-            }
+            tokio::select! {
+                _ = self.cancellation_token.cancelled() => {
+                    info!("Event Task cancelled");
+                    return;
+                }
 
-            if let Some(e) = events.next() {
-                match e {
-                    Ok(e) => {
-                        if self.sender.is_closed() {
+                _ = tick.tick() => {
+                    self.sender.send(UIEvent::Tick);
+                }
+
+                event = events.next() => {
+                    match event {
+                        Some(Ok(e)) => {
+                            if self.sender.is_closed() {
+                                break;
+                            }
+                            debug!("Sending Terminal event: {:?}", e);
+                            self.send(UIEvent::Terminal(e));
+                        },
+                        Some(Err(e)) => {
+                            error!("Error reading Terminal event: {:?}", e);
+                            break;
+                        },
+                        None => {
                             break;
                         }
-                        debug!("Sending Termion event: {:?}", e);
-                        self.send(UIEvent::Termion(e));
-                    },
-                    Err(e) => {
-                        error!("Error reading from stdin: {}", e);
-                        break;
                     }
                 }
             }
-            // wait for the next tick before trying to read events
-            tick.tick().await;
-            //debug!("TICK");
-            // self.send(Event::Tick);
-            // debug!("TOCK");
         }
     }
 

@@ -1,4 +1,4 @@
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 pub struct GlobalTestFlags {
     pub debugging_map_symbols: bool
@@ -10,4 +10,4 @@ pub const GLOBALS: GlobalTestFlags = GlobalTestFlags {
     debugging_map_symbols: false
 };
 
-pub const ENTER_KEY: Key = Key::Char('\n');
+pub const ENTER_KEY: KeyCode = KeyCode::Enter;

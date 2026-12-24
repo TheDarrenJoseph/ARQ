@@ -4,7 +4,7 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::{Line, Modifier, Span, StatefulWidget, Style, Text};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use termion::event::Key;
+use crossterm::event::{Event, KeyCode};
 use crate::character::battle::Battle;
 use crate::character::equipment::{Equipment, EquipmentSlot, WeaponSlot};
 use crate::engine::combat::CombatTurnChoiceEventType;
@@ -204,16 +204,16 @@ impl UIEventHandler for CombatWidgetData {
         log::debug!("[container_choice_widget] Handling event: {:?}", event.name());
         let mut messages : Vec<String> = Vec::new();
         match event {
-            UIEvent::Termion(termion_event) => {
-                match termion_event {
-                    termion::event::Event::Key(key) => {
-                        match key {
+            UIEvent::Terminal(terminal_event) => {
+                match terminal_event {
+                    Event::Key(ke) => {
+                        match ke.code {
                             // These are key specific as they are not attached to events and thus are purely UI controls for the widget
                             // These may move into some bindings in future to make them dynamic instead of hardcoded
-                            Key::Up => {
+                            KeyCode::Up => {
                                 self.selection.move_up();
                             },
-                            Key::Down => {
+                            KeyCode::Down => {
                                 self.selection.move_down();
                             },
                             crate::global_flags::ENTER_KEY => {
@@ -226,7 +226,7 @@ impl UIEventHandler for CombatWidgetData {
                                 // TODO send event
                                 // return Ok(self.build_input_not_done_result());
                             },
-                            Key::Esc => {
+                            KeyCode::Esc => {
                                 // TODO escape
                             },
                             _ => {

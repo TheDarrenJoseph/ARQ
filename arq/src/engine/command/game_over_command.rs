@@ -1,6 +1,7 @@
 /*
    Triggers the "Game Over" screen for when you die/escape the dungeon
 */
+use crossterm::event::KeyCode;
 use crate::TurnOutcome::NewGame;
 use crate::MenuChoice::Quit;
 use crate::TurnOutcome;
@@ -8,7 +9,6 @@ use ratatui::CompletedFrame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::Style;
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
-use termion::event::Key;
 use crate::ErrorWrapper;
 use crate::engine::command::command::Command;
 use crate::engine::command::menu_command::MenuCommand;
@@ -43,8 +43,6 @@ impl<B: ratatui::backend::Backend + Send> Command<TurnOutcome> for GameOverChoic
         if self.widget_list.widgets.len() > 0 {
             self.widget_list.widgets[0].focus();
         }
-
-        self.terminal_manager.terminal.clear().map_err(ErrorWrapper::from_backend_error)?;
 
         loop {
             self.draw(None)?;
@@ -129,10 +127,10 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
 
         let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
         match key {
-            Key::Down => {
+            KeyCode::Down => {
                 self.widget_list.next_widget();
             },
-            Key::Up => {
+            KeyCode::Up => {
                 self.widget_list.previous_widget();
             },
             crate::global_flags::ENTER_KEY => {

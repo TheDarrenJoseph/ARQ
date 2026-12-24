@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use ratatui::backend::Backend;
 use ratatui::CompletedFrame;
-use termion::event::Key;
+use crossterm::event::KeyCode;
 
 use crate::character::Character;
 use crate::engine::event::ui::TerminalEventHandler;
@@ -66,7 +66,7 @@ impl <B : Backend> UIWrapper<B> {
 
 
     // TODO fix this path rendering
-    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<Key, ErrorWrapper> {
+    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<KeyCode, ErrorWrapper> {
         self.print_and_re_render_all(level, prompt)?;
         Ok(self.terminal_event_handler.next_key().await.unwrap())
     }
@@ -75,7 +75,7 @@ impl <B : Backend> UIWrapper<B> {
         let final_prompt = format!("{} (y/n)", prompt);
         loop {
             match self.get_prompted_input(level.clone(), final_prompt.clone()).await? {
-                Key::Char('y') | Key::Char('Y') => {
+                KeyCode::Char('y') | KeyCode::Char('Y') => {
                     if let Some(message) = confirm_message {
                         let final_message = format!("{} (any key to continue)", message);
                         self.print_and_re_render_all(level, final_message)?;
@@ -83,7 +83,7 @@ impl <B : Backend> UIWrapper<B> {
                     }
                     return Ok(true);
                 },
-                Key::Char('n') | Key::Char('N')  => {
+                KeyCode::Char('n') | KeyCode::Char('N')  => {
                     return Ok(false);
                 }
                 _ => {}
@@ -222,9 +222,5 @@ impl <B : Backend> UIWrapper<B> {
         }
 
         return LevelChange::NONE;
-    }
-
-    pub fn clear_screen(&mut self) -> Result<(), ErrorWrapper> {
-        self.terminal_manager.clear_screen()
     }
 }
