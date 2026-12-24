@@ -30,7 +30,8 @@ impl <B: ratatui::backend::Backend> Command<()> for LookCommand<'_, B> {
     async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
         self.re_render().unwrap();
-        return Ok(())
+        
+        self.handle_input(None).await
     }
 }
 
@@ -49,8 +50,7 @@ fn describe_position_container(c: &Container) -> Result<String, ErrorWrapper> {
     if container_type != AREA  {
         return ErrorWrapper::internal_result( format!("Unexpected input! Cannot describe position with container of type {}.", container_type));
     }
-
-
+    
     let c_item_name = c.get_self_item().get_name();
     // Only detail the floor if there's items
     if c_item_name == "Floor" {

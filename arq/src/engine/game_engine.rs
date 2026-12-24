@@ -202,7 +202,7 @@ impl <B : Backend + Send> GameEngine<B> {
         }
     }
 
-    fn add_or_update_additional_widgets(&mut self) {
+    pub fn add_or_update_additional_widgets(&mut self) {
         let additional_widgets = self.ui_wrapper.ui.get_standard_widgets();
         if additional_widgets.is_empty() {
             let level_number = self.levels.get_current_level() as i32 + 1;
@@ -273,32 +273,7 @@ impl <B : Backend + Send> GameEngine<B> {
             }
         }
 
-        while self.game_running {
-            self.add_or_update_additional_widgets();
-            self.ui_wrapper.ui.show_console();
-
-            let level = self.levels.get_level_mut();
-
-            // match self.ui_wrapper.draw_map_view(level) {
-            //             //     Err(e) => {
-            //             //         log::error!("Error when attempting to draw map: {}", e);
-            //             //         return Err(e.into());
-            //             //     }
-            //             //     _ => {
-            //             //     }
-            //             // }
-
-            let result = game_loop(self).await?;
-
-            match result {
-                Nothing => {},
-                _ => {
-                    return Ok(result);
-                }
-            }
-        }
-        //self.terminal_manager.terminal.clear()?;
-        Ok(Nothing)
+        game_loop(self).await
     }
 
     fn build_testing_inventory(&mut self) {
@@ -473,13 +448,8 @@ impl <B : Backend + Send> GameEngine<B> {
                     terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
                     bindings: key_bindings.clone()
                 };
+
                 command.execute().await?;
-                
-                if let Some(key) = input {
-                    let bindings = key_bindings.get_bindings();
-                    let input = bindings.get(&key);
-                    command.handle_input(input).await?;
-                }
                 Ok(Nothing)
             },
             PlayerAction::OpenNearby => {

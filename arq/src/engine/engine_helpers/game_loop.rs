@@ -5,42 +5,46 @@ use log::error;
 use crate::engine::TurnOutcome::Nothing;
 
 pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<TurnOutcome, ErrorWrapper> {
-    engine.re_render_all().await?;
-    let turn_outcome = engine.player_turn().await;
-    match turn_outcome {
-        Ok(outcome) => {
-            match outcome {
-                // Everything that needs to happen after every player turn
-                TurnOutcome::PlayerTurnMade => {
-                    npc_turns(engine)?;
-                },
-                _ => {
+    engine.ui_wrapper.ui.show_console();
 
+    while engine.is_game_running() {
+        engine.add_or_update_additional_widgets();
+
+        engine.re_render_all().await?;
+
+        let turn_outcome = engine.player_turn().await;
+        match turn_outcome {
+            Ok(outcome) => {
+                match outcome {
+                    TurnOutcome::Nothing => {}
+                    // Everything that needs to happen after every player turn
+                    TurnOutcome::PlayerTurnMade => {
+                        npc_turns(engine)?;
+                    },
+                    TurnOutcome::NewGame | TurnOutcome::ExitToMenu | TurnOutcome::Quit => {
+                        return Ok(outcome);
+                    }
                 }
             }
-            return Ok(outcome);
-        }
-        Err(e) => {
-            match e.error_type {
-                // Handle displayable errors by putting the message into the console
-                ErrorType::DISPLAYABLE => {
-                    engine.ui_wrapper.ui.set_console_buffer(e.displayable_message.clone().unwrap());
-                    engine.ui_wrapper.re_render()?;
-                    // TODO use a mockable input handler
-                    //self.input_handler.get_input_key()?;
-                    return Ok(Nothing)
-                }
-                // Handle internal errors by logging them 
-                ErrorType::INTERNAL => {
-                    error!("Internal error: {}", e);
-                    return Ok(Nothing)
-                }
-                ErrorType::IO => {
-                    return Err(e)
+            Err(e) => {
+                match e.error_type {
+                    // Handle displayable errors by putting the message into the console
+                    ErrorType::DISPLAYABLE => {
+                        engine.ui_wrapper.ui.set_console_buffer(e.displayable_message.clone().unwrap());
+                        engine.ui_wrapper.re_render()?;
+                    }
+                    // Handle internal errors by logging them
+                    ErrorType::INTERNAL => {
+                        error!("Internal error: {}", e);
+                    }
+                    ErrorType::IO => {
+                        return Err(e)
+                    }
                 }
             }
         }
     }
+    Ok(TurnOutcome::Nothing)
 }
 
 fn npc_turns<B: ratatui::backend::Backend + Send>(_engine: &mut GameEngine<B>)  -> Result<(), ErrorWrapper> {
