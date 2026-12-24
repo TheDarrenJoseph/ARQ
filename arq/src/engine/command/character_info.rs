@@ -67,10 +67,10 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
         let mut running = true;
         while running {
             if let Some(widget_data) = &mut self.widget_data {
-                terminal_manager.terminal.draw(|frame| {
+                terminal_manager.draw(|frame| {
                     debug!("Rendering Character Info Screen");
                     ui.render(None, UIViewMode::CharacterInfo(widget_data.clone()), frame);
-                })?;
+                });
 
                 // Whenever there's a UI event, ask the widget data to handle it
                 debug!("Waiting for a Character Info UI event");

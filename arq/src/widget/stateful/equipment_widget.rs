@@ -155,7 +155,7 @@ impl StatefulWidget for EquipmentWidget {
 //         let ui_areas = UIAreas::new(HashMap::new());
 //
 //         // WHEN we call to draw the framehandler
-//         terminal_manager.terminal.draw(|frame| {
+//         terminal_manager.draw(|frame| {
 //             let frame_data = FrameData { data: equipment.clone(), ui_areas, frame_area: Area::from_rect(frame.size()) };
 //             frame_handler.handle_frame(frame, frame_data);
 //         }).expect("Test Terminal should draw the frame successfully");

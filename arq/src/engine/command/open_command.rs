@@ -41,7 +41,7 @@ use termion::event::Key;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-pub struct OpenCommandNew<'a, B: 'static + ratatui::backend::Backend> {
+pub struct OpenCommand<'a, B: 'static + ratatui::backend::Backend> {
     pub level: &'a mut Level,
     pub ui: &'a mut UI,
     pub terminal_manager: &'a mut TerminalManager<B>,
@@ -89,7 +89,7 @@ fn world_container_default_usage_commands() -> Vec<UsageCommand> {
     ]
 }
 
-impl<B: ratatui::backend::Backend> Command<()> for OpenCommandNew<'_, B> {
+impl<B: ratatui::backend::Backend> Command<()> for OpenCommand<'_, B> {
     async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         // Use the existing map UI and update the console prompt to ask what to open
         let input_result = self.prompt(
@@ -115,13 +115,13 @@ impl<B: ratatui::backend::Backend> Command<()> for OpenCommandNew<'_, B> {
     }
 }
 
-impl<B: ratatui::backend::Backend> OpenCommandNew<'_, B> {
-    fn re_render(&mut self) -> Result<(), io::Error> {
+impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
+    fn re_render(&mut self) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         let level = self.level.clone();
-        self.terminal_manager.terminal.draw(|frame| {
+        self.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
-        })?;
+        });
         Ok(())
     }
 
@@ -291,13 +291,13 @@ impl<B: ratatui::backend::Backend> OpenCommandNew<'_, B> {
                 container_choice_data: self.containers_data.container_choice_data.clone(),
             };
 
-            terminal_manager.terminal.draw(|frame| {
+            terminal_manager.draw(|frame| {
                 ui.render(
                     None,
                     UIViewMode::Container(world_container_widget_data),
                     frame,
                 );
-            })?;
+            });
 
             // Whenever there's a UI event, ask the widget data to handle it
             debug!("[open_command] Waiting for a UI event");

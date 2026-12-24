@@ -32,17 +32,17 @@ const UI_USAGE_HINT: &str = "Use the arrow keys/WASD to move.\nEsc - Menu";
 
 impl <B : Backend> UIWrapper<B> {
     // TODO refactor into a singular component shared with commands
-    pub(crate) fn re_render(&mut self) -> Result<(), io::Error>  {
+    pub(crate) fn re_render(&mut self) -> Result<(), ErrorWrapper>  {
         let ui = &mut self.ui;
-        self.terminal_manager.terminal.draw(|frame| {
+        self.terminal_manager.draw(|frame| {
             ui.render(None, Map(), frame);
         })?;
         Ok(())
     }
 
-    pub(crate) fn re_render_all(&mut self, level: Level) -> Result<(), io::Error>  {
+    pub(crate) fn re_render_all(&mut self, level: Level) -> Result<(), ErrorWrapper>  {
         let ui = &mut self.ui;
-        self.terminal_manager.terminal.draw(|frame| {
+        self.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
         })?;
         Ok(())
@@ -51,7 +51,7 @@ impl <B : Backend> UIWrapper<B> {
     /*
       Prints a string to the console and re-renders the most basic UI elements
      */
-    pub(crate) fn print_and_re_render(&mut self, message: String) -> Result<(), io::Error> {
+    pub(crate) fn print_and_re_render(&mut self, message: String) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer(message);
         self.re_render()
     }
@@ -59,19 +59,19 @@ impl <B : Backend> UIWrapper<B> {
     /*
       Prints a string to the console and re-renders using level info
      */
-    pub(crate) fn print_and_re_render_all(&mut self, level: Level, message: String) -> Result<(), io::Error> {
+    pub(crate) fn print_and_re_render_all(&mut self, level: Level, message: String) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer(message);
         self.re_render_all(level)
     }
 
 
     // TODO fix this path rendering
-    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<Key, io::Error> {
+    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<Key, ErrorWrapper> {
         self.print_and_re_render_all(level, prompt)?;
         Ok(self.terminal_event_handler.next_key().await.unwrap())
     }
 
-    pub async fn yes_or_no(&mut self, level: Level, prompt: String, confirm_message: Option<String>) -> Result<bool, io::Error> {
+    pub async fn yes_or_no(&mut self, level: Level, prompt: String, confirm_message: Option<String>) -> Result<bool, ErrorWrapper> {
         let final_prompt = format!("{} (y/n)", prompt);
         loop {
             match self.get_prompted_input(level.clone(), final_prompt.clone()).await? {
@@ -91,9 +91,9 @@ impl <B : Backend> UIWrapper<B> {
         }
     }
 
-    pub(crate) fn draw_info(&mut self) -> std::io::Result<CompletedFrame<'_>> {
+    pub(crate) fn draw_info(&mut self) -> Result<CompletedFrame<'_>, ErrorWrapper> {
         let ui = &mut self.ui;
-        self.terminal_manager.terminal.draw(move |frame| { ui.draw_info(frame) })
+        self.terminal_manager.draw(move |frame| { ui.draw_info(frame) })
     }
 
     // TODO rework
@@ -116,7 +116,7 @@ impl <B : Backend> UIWrapper<B> {
         //     let frame_size = self.terminal_manager.terminal.get_frame().size();
         //     let ui_areas: UIAreas = ui_layout.get_or_build_areas(frame_size, LayoutType::StandardSplit).clone();
         //     if let Some(main) = ui_areas.get_area(UI_AREA_NAME_MAIN) {
-        //         self.terminal_manager.terminal.draw(|frame| {
+        //         self.terminal_manager.draw(|frame| {
         //             let mut main_area = main.area;
         //             main_area.height -= 2;
         //             ui.render(None, Map(), frame);
@@ -224,7 +224,7 @@ impl <B : Backend> UIWrapper<B> {
         return LevelChange::NONE;
     }
 
-    pub fn clear_screen(&mut self) -> Result<(), io::Error> {
-        self.terminal_manager.terminal.clear()
+    pub fn clear_screen(&mut self) -> Result<(), ErrorWrapper> {
+        self.terminal_manager.clear_screen()
     }
 }

@@ -87,7 +87,7 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
                 }
             }
 
-            let _ = self.terminal_manager.terminal.draw(|frame| {
+            let _ = self.terminal_manager.draw(|frame| {
                 ui.draw_loading_screen(frame);
             });
         }

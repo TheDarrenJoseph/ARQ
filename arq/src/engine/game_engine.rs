@@ -8,7 +8,7 @@ use crate::engine::command::command::Command;
 use crate::engine::command::command::CommandPlayerAction;
 use crate::engine::command::generate_map::GenerateMapCommand;
 use crate::engine::command::look_command::LookCommand;
-use crate::engine::command::open_command::OpenCommandNew;
+use crate::engine::command::open_command::OpenCommand;
 use crate::engine::command::util::CurrentContainersData;
 use crate::engine::engine_helpers::game_loop::game_loop;
 use crate::engine::engine_helpers::input_handler::InputHandler;
@@ -123,7 +123,7 @@ impl <B : Backend + Send> GameEngine<B> {
         let resolution_option = self.settings.find_dropdown_setting_value(SETTING_RESOLUTION.to_string()).unwrap();
 
         let resolution_value = resolution_option.value.clone();
-        terminal_manager.terminal.draw(|frame| {
+        terminal_manager.draw(|frame| {
             let frame_area: Area;
             if resolution_option.display_name == "FULLSCREEN" {
                 info!("FULLSCREEN resolution selected. Using frame size: {:?}", frame.size());
@@ -138,7 +138,7 @@ impl <B : Backend + Send> GameEngine<B> {
 
         let ui_layout = &mut ui.ui_layout;
         let ui_layout = ui_layout.as_mut().ok_or("Failed to get ui_layout, has it been initialised?").unwrap();
-        terminal_manager.terminal.draw(|frame| {
+        terminal_manager.draw(|frame| {
             ui_layout.init_areas(frame.size());
         })?;
 
@@ -351,7 +351,7 @@ impl <B : Backend + Send> GameEngine<B> {
         return Ok(Nothing)
     }
     
-    pub(crate) async fn re_render_all(&mut self) -> Result<(), Error> {
+    pub(crate) async fn re_render_all(&mut self) -> Result<(), ErrorWrapper> {
         let ui_wrapper = &mut self.ui_wrapper;
         let level = self.levels.get_level_mut();
         let _ = ui_wrapper.init_map_widget(level);
@@ -455,7 +455,7 @@ impl <B : Backend + Send> GameEngine<B> {
             PlayerAction::OpenNearby => {
                 let key_bindings = self.settings.key_bindings.command_specific_key_bindings.open_key_bindings.clone();
                 
-                let mut command = OpenCommandNew {
+                let mut command = OpenCommand {
                     level,
                     ui: &mut self.ui_wrapper.ui,
                     terminal_manager: &mut self.ui_wrapper.terminal_manager,

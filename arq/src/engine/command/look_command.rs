@@ -108,16 +108,16 @@ fn describe_position(pos: Position, level : &mut Level) -> Result<String, ErrorW
 
 impl <B: ratatui::backend::Backend> LookCommand<'_, B> {
 
-    fn re_render(&mut self) -> Result<(), io::Error> {
+    fn re_render(&mut self) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         let level = self.level.clone();
-        self.terminal_manager.terminal.draw(|frame| {
+        self.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
         })?;
         Ok(())
     }
 
-    fn print(&mut self, prompt: String) -> Result<(), io::Error> {
+    fn print(&mut self, prompt: String) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer(prompt);
         return self.re_render();
     }

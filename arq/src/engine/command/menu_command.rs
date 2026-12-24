@@ -93,7 +93,7 @@ impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCo
 
 impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
 
-    fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
+    fn draw(&mut self, _area: Option<Area>) -> Result<(), ErrorWrapper> {
         let ui = &mut self.engine.ui_wrapper.ui;
         verify_display_size::<B>(&mut self.engine.ui_wrapper.terminal_manager);
 
@@ -103,14 +103,16 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
 
         let menu = &self.menu;
         let menu_selection = self.menu.selection;
-        Ok(self.engine.ui_wrapper.terminal_manager.terminal.draw(move |frame| {
+
+        self.engine.ui_wrapper.terminal_manager.draw(move |frame| {
             let mut menu_list_state = ListState::default();
             menu_list_state.select(Some(menu_selection));
             let area = main_area_result.area;
             let menu_size = Rect::new(4, 4, area.width / 2, u16::try_from(menu.menu_titles.len()).unwrap());
             let menu_list = menu.to_list();
             frame.render_stateful_widget(menu_list, menu_size, &mut menu_list_state);
-        })?)
+        })?;
+        Ok(())
     }
 
     async fn handle_start_menu_selection(&mut self) -> Result<MenuChoice, ErrorWrapper> {
@@ -143,7 +145,7 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
        loop {
             terminal.draw(|frame| {
                 frame.render_stateful_widget(FormWidget::new(), frame.area(), data)
-            })?;
+            }).map_err(ErrorWrapper::from_backend_error)?;
 
            if let Some(e) = self.engine.ui_wrapper.terminal_event_handler.receiver.recv().await {
                data.handle_event(e.clone()).await;

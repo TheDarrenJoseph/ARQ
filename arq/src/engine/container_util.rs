@@ -542,7 +542,7 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
     }
 }
 
-pub fn build_container_choices(_source: &Container, parent_scope: TargetContainerScope, parent_position: Position) -> Result<Vec<ContainerChoice>, io::Error> {
+pub fn build_container_choices(_source: &Container, parent_scope: TargetContainerScope, parent_position: Position) -> Result<Vec<ContainerChoice>, ErrorWrapper> {
     let parent_container = parent_scope.get_container().unwrap();
     let parent_item_name = parent_scope.get_self_item().get_name();
     let mut sub_containers = parent_container.find_subcontainer_choices(parent_scope.clone(), parent_position);

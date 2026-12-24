@@ -44,7 +44,7 @@ impl<B: ratatui::backend::Backend + Send> Command<TurnOutcome> for GameOverChoic
             self.widget_list.widgets[0].focus();
         }
 
-        self.terminal_manager.terminal.clear()?;
+        self.terminal_manager.terminal.clear().map_err(ErrorWrapper::from_backend_error)?;
 
         loop {
             self.draw(None)?;
@@ -79,14 +79,15 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
         }
     }
 
-    fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
+    fn draw(&mut self, _area: Option<Area>) -> Result<(), ErrorWrapper> {
         let paragraph = Paragraph::new(self.message.clone())
             .block(Block::default().borders(Borders::NONE))
             .style(Style::default()).alignment(Alignment::Center).wrap(Wrap { trim: true });
 
-        let terminal = &mut self.terminal_manager.terminal;
+        let terminal_manager = &mut self.terminal_manager;
         let widgets = &self.widget_list;
-        return Ok(terminal.draw(|frame| {
+
+        terminal_manager.draw(|frame| {
             let frame_size = frame.size();
             let mut half_width = frame_size.width.clone() / 2;
 
@@ -112,7 +113,9 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
                 }
                 offset += 1;
             }
-        })?);
+        })?;
+
+        return Ok(());
     }
 
     async fn handle_input(&mut self) -> Result<TurnOutcome, ErrorWrapper> {

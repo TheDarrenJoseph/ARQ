@@ -27,7 +27,7 @@ pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mu
                         "Window too small."),
                          format!("Minimum is {}x{}", MIN_RESOLUTION.width, MIN_RESOLUTION.height),
                          String::from("Please resize and hit any key to check again.") ]);
-                terminal_manager.terminal.draw(|frame|{
+                terminal_manager.draw(|frame|{
                     frame.render_widget(error_paragraph, frame.area());
                 }).expect("Failed to draw the frame!");
             },

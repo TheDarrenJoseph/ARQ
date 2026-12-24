@@ -20,20 +20,20 @@ pub struct ErrorWrapper {
 }
 
 impl ErrorWrapper {
-    pub(crate) const fn new_internal(message: String) -> ErrorWrapper {
+    pub const fn new_internal(message: String) -> ErrorWrapper {
         ErrorWrapper { displayable_message: None, internal_message: Some(message), io_error: None,  error_type: INTERNAL }
     }
 
-    pub(crate) const fn new_displayable(player_message: String, internal_message: String) -> ErrorWrapper {
+    pub const fn new_displayable(player_message: String, internal_message: String) -> ErrorWrapper {
         ErrorWrapper { displayable_message: Some(player_message), internal_message: Some(internal_message), io_error: None,  error_type: DISPLAYABLE }
     }
 
-    pub(crate) const fn internal_result<T>(message: String) -> Result<T, ErrorWrapper>  {
+    pub const fn internal_result<T>(message: String) -> Result<T, ErrorWrapper>  {
         return Err(ErrorWrapper::new_internal(message));
     }
     
-    pub(crate) fn io_error_result<T>(error: std::io::Error) -> Result<T, ErrorWrapper> {
-        Err(ErrorWrapper::from(error))
+    pub fn from_backend_error(error: impl std::error::Error) -> Self {
+        Self::from(std::io::Error::other(error.to_string()))
     }
 }
 

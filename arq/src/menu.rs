@@ -31,8 +31,8 @@ impl ToList for Menu {
             .style(Style::default().fg(Color::White))
             .highlight_style(Style::default().fg(Color::Red));
 
-        if self.highlight_text != None {
-            list = list.highlight_symbol(self.highlight_text.as_ref().unwrap());
+        if let Some(h_text) = &self.highlight_text.as_ref() {
+            list = list.highlight_symbol(h_text.as_str());
         }
         list
     }

@@ -1,3 +1,4 @@
+use crate::ErrorWrapper;
 use crate::character::characters::Characters;
 use crate::character::Character;
 use rand_pcg::Pcg64;
@@ -101,7 +102,7 @@ impl Levels {
         }
     }
 
-    pub(crate) fn change_level(&mut self, level_change: LevelChange, new_map: Option<Map>) -> Result<LevelChangeResult, io::Error>  {
+    pub(crate) fn change_level(&mut self, level_change: LevelChange, new_map: Option<Map>) -> Result<LevelChangeResult, ErrorWrapper>  {
         match level_change {
             LevelChange::UP => {
                 if self._current_level > 0 {
