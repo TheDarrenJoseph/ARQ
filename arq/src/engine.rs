@@ -5,8 +5,6 @@ pub mod command;
 pub mod container_util;
 pub mod combat;
 pub mod engine_helpers;
-
-pub mod message;
 pub mod event;
 
 pub enum TurnOutcome {

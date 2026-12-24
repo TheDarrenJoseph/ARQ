@@ -4,7 +4,6 @@ use ratatui::backend::{Backend, CrosstermBackend, TestBackend};
 use ratatui::{CompletedFrame, Terminal};
 use crate::error::errors::ErrorWrapper;
 use crate::ui::resolution::Resolution;
-use crate::ui::ui::UIViewMode::Map;
 
 pub struct TerminalManager<B : Backend> {
     pub terminal : ratatui::Terminal<B>,
@@ -26,7 +25,7 @@ pub fn init() -> Result<TerminalManager<CrosstermBackend<io::Stdout>>, ErrorWrap
 
 pub fn init_test(resolution : Resolution) -> Result<TerminalManager<TestBackend>, ErrorWrapper> {
     let backend = TestBackend::new(resolution.width,resolution.height);
-    let terminal = Terminal::new(backend).map_err(|e| ErrorWrapper::from_backend_error(e))?;
+    let terminal = Terminal::new(backend).unwrap();
     let manager = TerminalManager::<TestBackend> { terminal };
 
     log::info!("Terminal initialised.");

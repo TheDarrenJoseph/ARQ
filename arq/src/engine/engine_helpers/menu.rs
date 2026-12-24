@@ -1,7 +1,4 @@
-use std::future::Future;
-use std::io;
 use std::io::Error;
-use std::pin::Pin;
 
 use log::{error, info};
 use crate::engine::command::command::Command;
@@ -12,7 +9,7 @@ use crate::menu;
 use crate::settings::Settings;
 use crate::ui::ui::MenuChoice;
 use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
-use crate::widget::widgets::{build_settings_widgets, WidgetList};
+use crate::widget::widgets::WidgetList;
 use crate::widget::StatefulWidgetType;
 
 pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<MenuChoice>, ErrorWrapper> {

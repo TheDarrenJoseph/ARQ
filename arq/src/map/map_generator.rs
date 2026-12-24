@@ -1,6 +1,6 @@
 use log::{error, info};
 use rand::distr::StandardUniform;
-use rand::{Rng, RngExt};
+use rand::RngExt;
 use rand_pcg::Pcg64;
 use std::collections::HashMap;
 use std::future::Future;
@@ -561,8 +561,6 @@ impl MapGenerator {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc::channel;
-
     use crate::map::map_generator::build_generator;
     use crate::map::position::{build_square_area, Area, Position};
     use crate::map::tile::TileDetails;

@@ -1,14 +1,11 @@
 extern crate core;
 
 use crate::engine::TurnOutcome;
-use std::io;
 use log::info;
-use ratatui::backend::CrosstermBackend;
 use crate::engine::engine_helpers::menu::menu_command;
-use crate::engine::game_engine::{build_game_engine, GameEngine};
+use crate::engine::game_engine::build_game_engine;
 use crate::error::errors::ErrorWrapper;
 use crate::ui::ui::MenuChoice;
-use crate::ui::ui::MenuChoice::PlayOrResume;
 
 mod global_flags;
 mod error;

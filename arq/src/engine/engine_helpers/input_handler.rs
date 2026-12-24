@@ -3,14 +3,12 @@ use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::{AllKeyBindings, KeyBindings};
 
 pub struct InputHandler {
-  current_action: Option<PlayerAction>,
-  keybindings: AllKeyBindings,  
+  keybindings: AllKeyBindings, 
 }
 
 impl InputHandler {
     pub fn new(keybindings: AllKeyBindings) -> InputHandler {
         InputHandler {
-            current_action: None,
             keybindings
         }
     }

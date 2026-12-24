@@ -28,7 +28,7 @@ pub struct FormWidgetData {
 impl StatefulWidget for FormWidget {
     type State = FormWidgetData;
 
-    fn render(mut self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
         let mut offset = 0;
         for widget in state.widget_list.widgets.iter_mut() {
             let widget_area = Rect::new(5, 5 + offset.clone(), area.width.clone() / 2, 1);

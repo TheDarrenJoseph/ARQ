@@ -47,7 +47,7 @@ mod tests {
     fn extract_buffer_line(buffer: &Buffer, line_index: u16) -> String {
         let mut line = String::new();
         for x in 0..buffer.area.width {
-            let cell = buffer.get(x as u16, line_index);
+            let cell = &buffer[(x, line_index)];
             line.push(cell.symbol().parse().unwrap());
         }
         line

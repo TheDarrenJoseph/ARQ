@@ -11,9 +11,7 @@ use ratatui::layout::{Alignment, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
-use std::io;
-use log::{debug, info};
-use crossterm::event::KeyCode;
+use log::debug;
 use crate::widget::stateful::map_widget::MapWidget;
 
 pub struct UI {
@@ -130,7 +128,7 @@ impl UI {
         frame: &mut ratatui::Frame<'_>,
     ) {
         let ui_layout = self.ui_layout.as_mut().ok_or("Failed to get ui_layout, has it been initialised?").unwrap();
-        let areas = ui_layout.get_or_build_areas(frame.size(), LayoutType::StandardSplit);
+        let areas = ui_layout.get_or_build_areas(frame.area(), LayoutType::StandardSplit);
         if let Some(main) = areas.get_area(UI_AREA_NAME_MAIN) {
             let main_area = main.area;
             let main_block = build_main_block();
@@ -282,7 +280,7 @@ impl Draw for UI {
             .alignment(Alignment::Left)
             .wrap(Wrap { trim: true });
 
-        let frame_size = frame.size();
+        let frame_size = frame.area();
         let paragraph_size = Rect::new(4, 4, frame_size.width - 4, credit_lines_length + 4);
         frame.render_widget(paragraph, paragraph_size);
     }
@@ -345,7 +343,7 @@ impl Draw for UI {
         let widget_count = self.stateful_widgets.len();
         if widget_count > 0 {
             let ui_layout = self.ui_layout.as_mut().unwrap();
-            let _ui_areas = ui_layout.get_or_build_areas(frame.size(), LayoutType::StandardSplit);
+            let _ui_areas = ui_layout.get_or_build_areas(frame.area(), LayoutType::StandardSplit);
             for widget in self.stateful_widgets.iter_mut() {
                 match widget {
                     // Render the container choice selection pop-up window
@@ -372,14 +370,14 @@ impl Draw for UI {
         let widget_count = self.stateful_widgets.len();
         if widget_count > 0 {
             let ui_layout = self.ui_layout.as_mut().unwrap();
-            let _ui_areas = ui_layout.get_or_build_areas(frame.size(), LayoutType::StandardSplit);
+            let _ui_areas = ui_layout.get_or_build_areas(frame.area(), LayoutType::StandardSplit);
             for widget in self.stateful_widgets.iter_mut() {
                 match widget {
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::ContainerChoice(container_choice_widget) => {
                         if let Some(ccd) = &mut widget_data.container_choice_data {
                             debug!("[ui] Rendering ContainerChoice widget");
-                            frame.render_stateful_widget(container_choice_widget.clone(), frame.size(), ccd);
+                            frame.render_stateful_widget(container_choice_widget.clone(), frame.area(), ccd);
                             // Stop here so we don't waste time drawing more widgets that will be hidden
                             return;
                         }
@@ -388,7 +386,7 @@ impl Draw for UI {
                         // If the data belongs to this widget, render it
                         if container_widget.container_id == widget_data_container_id {
                             debug!("[ui] Rendering current ContainerWidget");
-                            frame.render_stateful_widget(container_widget.clone(), frame.size(), container_widget_data);
+                            frame.render_stateful_widget(container_widget.clone(), frame.area(), container_widget_data);
                         }
                     }
                     _ => {}
@@ -401,17 +399,17 @@ impl Draw for UI {
         let widget_count = self.stateful_widgets.len();
         if widget_count > 0 {
             let ui_layout = self.ui_layout.as_mut().unwrap();
-            let _ui_areas = ui_layout.get_or_build_areas(frame.size(), LayoutType::StandardSplit);
+            let _ui_areas = ui_layout.get_or_build_areas(frame.area(), LayoutType::StandardSplit);
             for widget in self.stateful_widgets.iter_mut() {
                 match widget {
                     StatefulWidgetType::CharacterInfo(charcter_info_widget) => {
-                        frame.render_stateful_widget(charcter_info_widget.clone(), frame.size(), widget_data);
+                        frame.render_stateful_widget(charcter_info_widget.clone(), frame.area(), widget_data);
                     }
                     // Render the container choice selection pop-up window
                     StatefulWidgetType::ContainerChoice(container_choice_widget) => {
                         if let Some(ccd) = &mut widget_data.current_containers_data.container_choice_data {
                             debug!("[ui] Rendering ContainerChoice widget");
-                            frame.render_stateful_widget(container_choice_widget.clone(), frame.size(), ccd);
+                            frame.render_stateful_widget(container_choice_widget.clone(), frame.area(), ccd);
                         }
                     }
                     _ => {

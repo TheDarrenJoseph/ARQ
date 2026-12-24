@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use log::{error, info};
 use rand::seq::IteratorRandom;
-use rand::{Rng, SeedableRng};
+use rand::Rng;
 use rand_pcg::Pcg64;
 use rodio::{Decoder, DeviceSinkBuilder, Player};
 use tokio::task;

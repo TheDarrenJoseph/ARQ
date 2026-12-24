@@ -8,10 +8,7 @@ use crate::ui::ui::{Draw, UI};
 use crate::widget::standard::loading_screen::LoadingScreenWidget;
 use crate::widget::StandardWidgetType;
 use crate::ErrorWrapper;
-use futures::FutureExt;
 use log::info;
-use std::future::Future;
-use std::io;
 use tokio::join;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::spawn_blocking;
@@ -120,7 +117,7 @@ impl<B: ratatui::backend::Backend> Command<Map> for GenerateMapCommand<'_, B> {
         self.levels.rng = done_generator.rng.clone();
 
         // Block for input as the loading screen asks
-        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
+        let _key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
 
         // Remove the loading screen
         let standard_widgets = self.ui.get_standard_widgets_mut();

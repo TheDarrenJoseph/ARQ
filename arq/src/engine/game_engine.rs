@@ -5,7 +5,6 @@ use crate::character::builder::character_builder::{build_dev_player_inventory, C
 use crate::character::characters::Characters;
 use crate::engine::command::character_info::CharacterInfoCommand;
 use crate::engine::command::command::Command;
-use crate::engine::command::command::CommandPlayerAction;
 use crate::engine::command::generate_map::GenerateMapCommand;
 use crate::engine::command::look_command::LookCommand;
 use crate::engine::command::open_command::OpenCommand;
@@ -36,13 +35,10 @@ use std::io::{Error, ErrorKind};
 use crossterm::event::KeyCode;
 use crate::engine::command::dialog_command::DialogCommand;
 use crate::engine::event::ui::TerminalEventHandler;
-use crate::engine::TurnOutcome::{ExitToMenu, Nothing, Quit};
-use crate::ui::ui::MenuChoice::PlayOrResume;
+use crate::engine::TurnOutcome::{ExitToMenu, Nothing};
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
-use crate::widget::stateful::button_widget::build_button;
 use crate::widget::stateful::console_input_widget::ConsoleInputState;
-use crate::widget::widgets::WidgetList;
 
 pub struct GameEngine<B: 'static + Backend>  {
     pub ui_wrapper : UIWrapper<B>,
@@ -94,7 +90,7 @@ impl <B : Backend + Send> GameEngine<B> {
             self.ui_wrapper.ui.re_init(Area::from_resolution(res));
         } else {
             // Get the current terminal size and use that for the fullscreen size
-            let resolution = Resolution::from_rect(self.ui_wrapper.terminal_manager.terminal.get_frame().size());
+            let resolution = Resolution::from_rect(self.ui_wrapper.terminal_manager.terminal.get_frame().area());
             info!("Re-init UI with fullscreen resolution: {:?}", resolution);
             self.ui_wrapper.ui.re_init(Area::from_resolution(resolution));
         }
@@ -126,8 +122,8 @@ impl <B : Backend + Send> GameEngine<B> {
         terminal_manager.draw(|frame| {
             let frame_area: Area;
             if resolution_option.display_name == "FULLSCREEN" {
-                info!("FULLSCREEN resolution selected. Using frame size: {:?}", frame.size());
-                frame_area = Area::from_rect(frame.size());
+                info!("FULLSCREEN resolution selected. Using frame size: {:?}", frame.area());
+                frame_area = Area::from_rect(frame.area());
             } else {
                 let res_value = resolution_value.unwrap();
                 info!("resolution selected. Using resolution: {:?}", res_value);
@@ -139,7 +135,7 @@ impl <B : Backend + Send> GameEngine<B> {
         let ui_layout = &mut ui.ui_layout;
         let ui_layout = ui_layout.as_mut().ok_or("Failed to get ui_layout, has it been initialised?").unwrap();
         terminal_manager.draw(|frame| {
-            ui_layout.init_areas(frame.size());
+            ui_layout.init_areas(frame.area());
         })?;
 
         Ok(())
@@ -408,7 +404,7 @@ impl <B : Backend + Send> GameEngine<B> {
                 let mut npcs = Vec::new();
                 npcs.push(characters.get_npcs().first().unwrap().clone());
                 let battle_characters = Characters::new(Some(player), npcs);
-                let battle = Battle { characters: battle_characters , in_progress: true };
+                let _battle = Battle { characters: battle_characters , in_progress: true };
 
                 // TODO transition to combat context
                 // let mut command = CombatCommand {
@@ -475,9 +471,6 @@ impl <B : Backend + Send> GameEngine<B> {
             PlayerAction::MovePlayer(side) => {
                 let outcome = self.handle_player_movement(side.clone()).await?;
                 return Ok(outcome);
-            },
-            _ => {
-                return Ok(Nothing);
             }
         }
     }

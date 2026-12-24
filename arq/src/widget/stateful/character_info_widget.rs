@@ -2,9 +2,8 @@ use crate::engine::command::util::CurrentContainersData;
 use crate::engine::event::container::{OpenedContainerEventData, OpenedContainerEventType, SourceContainerScope, TargetContainerScope};
 use crate::engine::event::ui::AppEventType::OpenedContainerEvent;
 use crate::engine::event::ui::UIEvent;
-use crate::item_list_selection::{ItemListSelection, ListSelection};
+use crate::item_list_selection::{ItemListSelection};
 use crate::map::objects::container::Container;
-use crate::map::position::Position;
 use crate::ui::ui_areas::{UIAreas, UI_AREA_NAME_MAIN};
 use crate::widget::stateful::container_widget::ContainerWidget;
 use ratatui::buffer::Buffer;
@@ -212,7 +211,7 @@ impl UIEventHandler for CharacterInfoWidgetData {
 impl StatefulWidget for CharacterInfoWidget {
     type State = CharacterInfoWidgetData;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, _area: Rect, buf: &mut Buffer, state: &mut Self::State) {
         // This is the main window area, which is the window above the console on the standard split window
         let main_area_bordered = state.ui_areas.get_bordered_area(UI_AREA_NAME_MAIN);
 

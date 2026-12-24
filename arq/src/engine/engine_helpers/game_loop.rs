@@ -2,7 +2,6 @@ use crate::TurnOutcome;
 use crate::engine::game_engine::GameEngine;
 use crate::error::errors::{ErrorType, ErrorWrapper};
 use log::error;
-use crate::engine::TurnOutcome::Nothing;
 
 pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<TurnOutcome, ErrorWrapper> {
     engine.ui_wrapper.ui.show_console();

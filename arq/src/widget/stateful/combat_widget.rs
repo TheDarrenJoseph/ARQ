@@ -104,12 +104,7 @@ impl StatefulWidget for CombatWidget {
         let characters = &mut data.battle.characters;
         let player = characters.get_player_mut().unwrap();
         let player_equipment = player.get_equipment_mut().clone();
-
-        let mut selection = data.selection.clone();
-        if selection.options.len() == 0 {
-            selection = OptionListSelection { options: build_options(player_equipment.clone()), index: 0 };
-        }
-
+        
         let player_name = player.get_name().clone();
         let _player_equipment_slots = player_equipment.get_slots();
 

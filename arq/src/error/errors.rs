@@ -75,7 +75,3 @@ impl Display for ErrorWrapper {
         }  
     }
 }
-
-pub fn error_result<T>(message: String) -> Result<T, ErrorWrapper> {
-    return Err(ErrorWrapper::new_internal(message));
-}

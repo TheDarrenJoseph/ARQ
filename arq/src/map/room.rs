@@ -1,6 +1,5 @@
 use rand::RngExt;
 use rand::rngs::ThreadRng;
-use rand::Rng;
 use uuid::Uuid;
 
 use crate::map::objects::door::Door;

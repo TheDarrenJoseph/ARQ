@@ -69,7 +69,7 @@ impl StatefulWidget for TextInputWidget {
         let input_buffer = build_buffer(state.length.clone(), input.clone());
         buf.set_string(input_start_index, area.top(), input_buffer, Style::default().add_modifier(Modifier::REVERSED));
         if state.selected && current_cursor_index < max_index {
-            let selected_cell = buf.get_mut(current_cursor_index as u16, area.top());
+            let selected_cell = &mut buf[(current_cursor_index, area.top())];
             selected_cell.set_style(Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
         } else if current_cursor_index == max_index {
             let selected_input_row =  Rect::new(input_start_index, area.top(), state.length.clone() as u16, 1);

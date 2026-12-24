@@ -199,7 +199,7 @@ impl EventTask {
                 }
 
                 _ = tick.tick() => {
-                    self.sender.send(UIEvent::Tick);
+                    let _ = self.sender.send(UIEvent::Tick);
                 }
 
                 event = events.next() => {

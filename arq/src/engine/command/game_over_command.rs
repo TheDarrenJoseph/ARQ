@@ -3,20 +3,16 @@
 */
 use crossterm::event::KeyCode;
 use crate::TurnOutcome::NewGame;
-use crate::MenuChoice::Quit;
 use crate::TurnOutcome;
-use ratatui::CompletedFrame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::Style;
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use crate::ErrorWrapper;
 use crate::engine::command::command::Command;
-use crate::engine::command::menu_command::MenuCommand;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::TurnOutcome::{ExitToMenu, Nothing};
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::ui::{MenuChoice, UI};
 use crate::widget::{Focusable, StatefulWidgetType};
 use crate::widget::stateful::button_widget::{build_button, ButtonWidget};
 use crate::widget::widgets::WidgetList;
@@ -86,7 +82,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
         let widgets = &self.widget_list;
 
         terminal_manager.draw(|frame| {
-            let frame_size = frame.size();
+            let frame_size = frame.area();
             let mut half_width = frame_size.width.clone() / 2;
 
             // Remove length of longest title
@@ -97,7 +93,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
             let half_height = frame_size.height.clone() / 2;
             let mut offset = 0;
 
-            let frame_size = frame.size();
+            let frame_size = frame.area();
             let paragraph_size = Rect::new(0, frame_size.height / 4, frame_size.width, 2);
             frame.render_widget(paragraph, paragraph_size);
 

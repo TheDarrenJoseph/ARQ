@@ -3,23 +3,17 @@ use crate::menu::Selection;
 use crate::menu::ToList;
 use std::convert::TryFrom;
 use crate::menu::Menu;
-use std::io;
 use crossterm::event::{Event, KeyCode};
 use log::info;
-use ratatui::CompletedFrame;
 use ratatui::layout::Rect;
 use ratatui::widgets::ListState;
-use tokio::net::unix::uid_t;
 use crate::engine::command::command::Command;
 use crate::engine::event::event::UIEventHandler;
-use crate::engine::event::ui::{TerminalEventHandler, UIEvent};
+use crate::engine::event::ui::UIEvent;
 use crate::engine::game_engine::GameEngine;
-use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
 use crate::map::position::Area;
-use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::ui::{MenuChoice, UI};
-use crate::ui::ui::MenuChoice::PlayOrResume;
+use crate::ui::ui::MenuChoice;
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::stateful::form_widget::{FormWidget, FormWidgetData};
@@ -37,7 +31,7 @@ pub struct MenuCommand<'a, B: 'static + ratatui::backend::Backend> {
 impl<B: ratatui::backend::Backend + Send> Command<Option<MenuChoice>> for MenuCommand<'_, B> {
     async fn execute(&mut self) ->  Result<Option<MenuChoice>, ErrorWrapper> {
         self.engine.update_from_settings().expect("Failed to update from settings");
-        let game_running= self.engine.is_game_running();
+        let _game_running= self.engine.is_game_running();
 
         // Hide additional widgets when paused
         self.engine.ui_wrapper.ui.render_additional = false;
@@ -139,7 +133,7 @@ impl<B: ratatui::backend::Backend + Send> MenuCommand<'_, B> {
 
    async fn show_form(&mut self, data: &mut FormWidgetData) -> Result<(), ErrorWrapper> {
         let terminal = &mut self.engine.ui_wrapper.terminal_manager.terminal;
-       let mut running = true;
+       let _running = true;
        loop {
             terminal.draw(|frame| {
                 frame.render_stateful_widget(FormWidget::new(), frame.area(), data)

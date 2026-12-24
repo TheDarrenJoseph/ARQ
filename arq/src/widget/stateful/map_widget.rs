@@ -83,7 +83,7 @@ impl StatefulWidget for MapWidget {
                 let position_in_display_area = self.map_view_areas.is_position_in_map_display_area(global_position);
                 if position_in_display_area {
                     let screen_position = map_view_area.get_position(x,y);
-                    let mut cell = buf.get_mut(screen_position.x, screen_position.y);
+                    let mut cell = &mut buf[(screen_position.x, screen_position.y)];
                     let new_cell = self.build_cell_for_position(level, global_position,&mut cell);
                     cell.set_symbol(new_cell.symbol());
                     cell.set_bg(new_cell.bg);

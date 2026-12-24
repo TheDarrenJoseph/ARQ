@@ -1,7 +1,6 @@
 use crate::engine::event::container::*;
 use crate::map::Map;
 use log::{error, info};
-use std::io;
 
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
@@ -381,7 +380,7 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
     // Copy our request data so we're not moving it around too much
     let request_result_copy = request.clone();
 
-    let mut response : Result<MoveItemsResponseV2, ErrorWrapper>= Err(ErrorWrapper::new_internal(String::from("Failed to move items")));
+    let response;
 
     if let Some(_map) = &mut level.map {
         // Clone out the request fields so we can use them safely without moving the request
@@ -527,9 +526,6 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
                     .expect("Failed to find source container in the Player's Inventory");
                 live_source = live_source_match;
             }
-        },
-        _ => {
-            return Err(ErrorWrapper::new_internal(String::from("Unsupported operation")));
         }
     }
 
@@ -587,7 +583,7 @@ pub fn build_container_choices(_source: &Container, parent_scope: TargetContaine
 
 #[cfg(test)]
 mod tests {
-    use crate::engine::event::container::{MoveItemsRequestV2, MoveItemsWithinSourceRequest, PlayerInventoryContainer, PlayerInventoryItemPosition, SourceContainerScope, TargetContainerScope, WorldContainer, WorldContainerItemPosition};
+    use crate::engine::event::container::{MoveItemsRequestV2, PlayerInventoryContainer, PlayerInventoryItemPosition, SourceContainerScope, TargetContainerScope, WorldContainer, WorldContainerItemPosition};
     use crate::error::errors::ErrorType;
     use std::collections::HashMap;
 
@@ -697,7 +693,6 @@ mod tests {
             container1.get_self_item().clone(),
             item1.get_self_item().clone()
         ];
-        let source = chest.clone();
         let container_pos =  Position { x: 1, y: 1};
 
         // AND all of this is present in a level
@@ -1004,7 +999,6 @@ mod tests {
         // Clone everything before moving
         let to_move = vec![container1.get_self_item().clone(), container2.get_self_item().clone()];
         chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
-        let source_copy = chest.clone();
         assert_eq!(6, chest.get_total_count());
 
         let container_pos =  Position { x: 1, y: 1};
@@ -1049,8 +1043,6 @@ mod tests {
             assert_eq!("Test Container 2", updated_source_contents.get(4).unwrap().get_self_item().get_name());
             assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
 
-            let updated_target = response.updated_scopes.target;
-
             let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
             assert_eq!(6, map_source_contents.len());
             assert_eq!("Test Container 3", map_source_contents.get(0).unwrap().get_self_item().get_name());
@@ -1083,7 +1075,6 @@ mod tests {
         // Clone everything before moving
         let to_move = vec![container5.get_self_item().clone(), container6.get_self_item().clone()];
         chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
-        let source_copy = chest.clone();
         assert_eq!(6, chest.get_total_count());
 
         let container_pos =  Position { x: 1, y: 1};
@@ -1126,8 +1117,6 @@ mod tests {
             assert_eq!("Test Container 3", updated_source_contents.get(4).unwrap().get_self_item().get_name());
             assert_eq!("Test Container 4", updated_source_contents.get(5).unwrap().get_self_item().get_name());
 
-            let updated_target = response.updated_scopes.target;
-
             let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
             assert_eq!(6, map_source_contents.len());
             assert_eq!("Test Container 5", map_source_contents.get(0).unwrap().get_self_item().get_name());
@@ -1159,7 +1148,6 @@ mod tests {
 
         // Clone everything before moving
         chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
-        let source_copy = chest.clone();
         assert_eq!(6, chest.get_total_count());
 
         let container_pos =  Position { x: 1, y: 1};
@@ -1202,8 +1190,6 @@ mod tests {
             assert_eq!("Test Container 5", updated_source_contents.get(4).unwrap().get_self_item().get_name());
             assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
 
-            let updated_target = response.updated_scopes.target;
-
             // AND the real map source will match this response
             let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
             assert_eq!(6, map_source_contents.len());
@@ -1236,7 +1222,6 @@ mod tests {
 
         // Clone everything before moving
         chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
-        let source_copy = chest.clone();
         assert_eq!(6, chest.get_total_count());
 
         let container_pos =  Position { x: 1, y: 1};
@@ -1331,7 +1316,6 @@ mod tests {
 
         // Clone everything before moving
         chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
-        let source_copy = chest.clone();
         assert_eq!(6, chest.get_total_count());
 
         let container_pos =  Position { x: 1, y: 1};
@@ -1373,9 +1357,7 @@ mod tests {
             assert_eq!("Test Container 3", updated_source_contents.get(3).unwrap().get_self_item().get_name());
             assert_eq!("Test Container 4", updated_source_contents.get(4).unwrap().get_self_item().get_name());
             assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
-
-            let updated_target = response.updated_scopes.target;
-
+            
             // AND the real map source will match this response
             let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
             assert_eq!(6, map_source_contents.len());

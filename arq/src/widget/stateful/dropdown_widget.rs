@@ -1,4 +1,3 @@
-use std::i8::MAX;
 use log::info;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;

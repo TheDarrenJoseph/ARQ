@@ -1,4 +1,3 @@
-use crate::map::position::Area;
 use ratatui::layout::Alignment;
 use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
@@ -8,11 +7,6 @@ use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 pub struct Column {
     pub name : String,
     pub size : i8
-}
-
-pub struct Cell {
-    pub column : Column,
-    pub area: Area
 }
 
 pub fn build_padding(length : i8) -> String {
@@ -44,7 +38,7 @@ pub fn build_headings<'a>(columns : Vec<Column>) -> Paragraph<'a> {
 
 #[test]
 fn test_build_headings() {
-    use ratatui::buffer::{Buffer, Cell};
+    use ratatui::buffer::{Buffer};
     use ratatui::layout::Rect;
     use ratatui::widgets::Widget;
 

@@ -1,5 +1,4 @@
 use crate::ui::ui_util::verify_display_size;
-use std::io;
 use std::time::Instant;
 
 use ratatui::backend::Backend;
@@ -13,10 +12,9 @@ use crate::error::errors::ErrorWrapper;
 use crate::map::map_view_areas::{calculate_map_display_area, MapViewAreas};
 use crate::map::position::{build_rectangular_area, Area, Position};
 use crate::map::room::Room;
-use crate::menu;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UIViewMode::Map;
-use crate::ui::ui::{Draw, MenuChoice, UI};
+use crate::ui::ui::{Draw, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::stateful::map_widget::MapWidget;

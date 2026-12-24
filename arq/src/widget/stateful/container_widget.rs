@@ -21,7 +21,6 @@ use ratatui::layout::Rect;
 use ratatui::prelude::{Color, Modifier, StatefulWidget, Style};
 use ratatui::widgets::{Block, Borders, Widget};
 use std::convert::TryInto;
-use std::fmt::format;
 use crossterm::event::{Event, KeyCode};
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
@@ -489,7 +488,7 @@ impl StatefulWidget for ContainerWidget {
 
                     let self_item = c.get_self_item();
 
-                    let mut item_summary = build_paragraph(
+                    let item_summary = build_paragraph(
                         format!("{:?} ({})", self_item.get_type(), self_item.get_form().clone().name())
                     );
                     // 1 line summary

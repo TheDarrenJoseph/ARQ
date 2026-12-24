@@ -34,9 +34,8 @@ use crate::widget::stateful::container_choice_widget::{ContainerChoice, Containe
 use crate::widget::stateful::container_widget::{
     ContainerWidget, ContainerWidgetData, WorldContainerWidgetData,
 };
-use crate::widget::{Named, StandardWidgetType, StatefulWidgetType};
+use crate::widget::{StandardWidgetType, StatefulWidgetType};
 use log::{debug, error, info};
-use std::io;
 use crossterm::event::KeyCode;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
@@ -119,7 +118,7 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
     fn re_render(&mut self) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         let level = self.level.clone();
-        self.terminal_manager.draw(|frame| {
+        let _ = self.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
         });
         Ok(())
@@ -291,7 +290,7 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
                 container_choice_data: self.containers_data.container_choice_data.clone(),
             };
 
-            terminal_manager.draw(|frame| {
+            let _ = terminal_manager.draw(|frame| {
                 ui.render(
                     None,
                     UIViewMode::Container(world_container_widget_data),

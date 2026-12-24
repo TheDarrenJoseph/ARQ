@@ -83,7 +83,7 @@ impl StatefulWidget for ConsoleInputState {
         }
 
         if self.selected && current_cursor_index < max_index {
-            let selected_cell = buf.get_mut(current_cursor_index as u16, area.top());
+            let selected_cell = &mut buf[(current_cursor_index, area.top())];
             selected_cell.set_style(Style::default().add_modifier(Modifier::UNDERLINED));
         }
     }

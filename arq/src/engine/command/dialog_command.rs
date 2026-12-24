@@ -3,14 +3,12 @@ use ratatui::CompletedFrame;
 use ratatui::prelude::{Color, Span, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use crate::engine::command::command::Command;
-use crate::engine::command::game_over_command::{GameOverChoicesCommand};
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::error::errors::ErrorWrapper;
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui_util::center_area;
 use crate::view::MIN_RESOLUTION;
-use crate::widget::widgets::WidgetList;
 
 pub struct DialogCommand<'a, B: 'static + ratatui::backend::Backend> {
     message: String,
@@ -44,7 +42,7 @@ impl<'a, B: ratatui::backend::Backend + Send> DialogCommand<'_, B> {
         return Ok(self.terminal_manager.draw(|frame| {
 
             // First check for the minimum space and center the dialog
-            let centered_area_result = center_area(MIN_RESOLUTION.to_rect(), frame.size(), MIN_RESOLUTION);
+            let centered_area_result = center_area(MIN_RESOLUTION.to_rect(), frame.area(), MIN_RESOLUTION);
             if let Ok(area) = centered_area_result {
                 let block = Block::default()
                     .borders(Borders::ALL)

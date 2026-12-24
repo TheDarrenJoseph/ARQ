@@ -166,8 +166,7 @@ impl UIEventHandler for ContainerChoiceWidgetData {
                                 if let Some(uc) = matching_command {
                                     self.handle_usage_command(uc.clone()).await
                                 }
-                            },
-                            _ => {}
+                            }
                         }
                     },
                     _ => {}

@@ -1,6 +1,4 @@
 use crate::widget::stateful::button_widget::ButtonWidget;
-use crate::ui::ui_util::center_area;
-use crate::ui::resolution::Resolution;
 use ratatui::prelude::Widget;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
@@ -20,7 +18,6 @@ use crate::widget::stateful::text_widget::{build_text_input, TextInputWidget};
 use crate::widget::{Named, StatefulWidgetType};
 use crate::widget::widgets::WidgetList;
 use crate::widget::Focusable;
-use crate::widget::StatefulWidgetType::Number;
 
 #[derive(PartialEq, Clone, Debug)]
 pub enum ViewMode {
@@ -427,7 +424,7 @@ impl StatefulWidget for CharacterDetailsWidget {
             data.build_widgets();
         }
 
-        let title = match data.view_mode {
+        let _title = match data.view_mode {
             ViewMode::CREATION => {
                 "Character Creation"
             },
