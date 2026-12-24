@@ -3,13 +3,13 @@ use ratatui::CompletedFrame;
 use ratatui::prelude::{Color, Span, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use crate::engine::command::command::Command;
-use crate::engine::command::game_over_command::{GameOverChoice, GameOverCommand};
+use crate::engine::command::game_over_command::{GameOverChoicesCommand};
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::error::errors::ErrorWrapper;
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui_util::center_area;
-use crate::view::{GenericInputResult, InputResult, MIN_RESOLUTION};
+use crate::view::MIN_RESOLUTION;
 use crate::widget::widgets::WidgetList;
 
 pub struct DialogCommand<'a, B: 'static + ratatui::backend::Backend> {
@@ -18,14 +18,11 @@ pub struct DialogCommand<'a, B: 'static + ratatui::backend::Backend> {
     terminal_event_handler: &'a mut TerminalEventHandler
 }
 
-impl<B: ratatui::backend::Backend + Send> Command<InputResult<()>> for DialogCommand<'_, B> {
-    async fn execute(&mut self) -> Result<InputResult<()>, ErrorWrapper> {
+impl<B: ratatui::backend::Backend + Send> Command<()> for DialogCommand<'_, B> {
+    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
         self.draw(None).expect("The dialog view should have been drawn.");
         self.terminal_event_handler.next_key().await.expect("Should return Key input");
-        Ok(InputResult {
-            generic_input_result: GenericInputResult { done: false, requires_view_refresh: false },
-            view_specific_result: None
-        })
+        Ok(())
     }
 }
 

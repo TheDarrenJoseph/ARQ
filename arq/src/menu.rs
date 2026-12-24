@@ -82,7 +82,8 @@ impl Selection for Menu {
 pub fn build_start_menu(game_started: bool) -> Menu {
 
     let play_or_resume = if game_started { "Resume".to_owned() } else { "Play".to_owned() };
-    let titles = vec![play_or_resume, "Settings".to_owned(), "Info".to_owned(), "Quit".to_owned()];
+    let exit_or_quit = if game_started { "Exit to menu".to_owned() } else { "Quit".to_owned() };
+    let titles = vec![play_or_resume, "Settings".to_owned(), "Info".to_owned(), exit_or_quit];
     let prompt = Some("-> ".to_owned());
     let menu = Menu { menu_titles : titles,  highlight_text : prompt, selection : 0, selected: false, exit: false};
     menu

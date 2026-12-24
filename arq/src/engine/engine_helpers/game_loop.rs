@@ -1,16 +1,25 @@
+use crate::TurnOutcome;
 use crate::engine::game_engine::GameEngine;
 use crate::error::errors::{ErrorType, ErrorWrapper};
 use log::error;
-use crate::engine::command::game_over_command::GameOverChoice;
+use crate::engine::TurnOutcome::Nothing;
 
-pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<TurnOutcome, ErrorWrapper> {
     engine.re_render_all().await?;
-    let game_over_result = engine.player_turn().await;
-    match game_over_result {
-        Ok(goc) => {
-            npc_turns(engine)?;
-            return Ok(goc);
-        },
+    let turn_outcome = engine.player_turn().await;
+    match turn_outcome {
+        Ok(outcome) => {
+            match outcome {
+                // Everything that needs to happen after every player turn
+                TurnOutcome::PlayerTurnMade => {
+                    npc_turns(engine)?;
+                },
+                _ => {
+
+                }
+            }
+            return Ok(outcome);
+        }
         Err(e) => {
             match e.error_type {
                 // Handle displayable errors by putting the message into the console
@@ -19,12 +28,12 @@ pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEng
                     engine.ui_wrapper.re_render()?;
                     // TODO use a mockable input handler
                     //self.input_handler.get_input_key()?;
-                    return Ok(None)
+                    return Ok(Nothing)
                 }
                 // Handle internal errors by logging them 
                 ErrorType::INTERNAL => {
                     error!("Internal error: {}", e);
-                    return Ok(None)
+                    return Ok(Nothing)
                 }
                 ErrorType::IO => {
                     return Err(e)

@@ -12,7 +12,6 @@ use crate::error::errors::ErrorWrapper;
 use crate::menu;
 use crate::settings::Settings;
 use crate::ui::ui::MenuChoice;
-use crate::view::View;
 use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::{build_settings_widgets, WidgetList};
 use crate::widget::StatefulWidgetType;

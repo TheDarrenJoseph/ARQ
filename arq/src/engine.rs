@@ -8,3 +8,12 @@ pub mod engine_helpers;
 
 pub mod message;
 pub mod event;
+
+pub enum TurnOutcome {
+    Nothing,
+    PlayerTurnMade,
+    // Game over choices
+    NewGame,
+    ExitToMenu,
+    Quit
+}

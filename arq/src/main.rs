@@ -1,6 +1,6 @@
 extern crate core;
 
-use crate::engine::command::game_over_command::GameOverChoice;
+use crate::engine::TurnOutcome;
 use std::io;
 use log::info;
 use ratatui::backend::CrosstermBackend;
@@ -40,43 +40,47 @@ async fn begin() -> Result<(), ErrorWrapper> {
     engine.ui_wrapper.terminal_event_handler.spawn_thread();
 
     log::info!("Displaying start menu..");
-    let mut choice = None;
-    let mut game_over = false;
-    while !game_over {
+    let mut exit_game = false;
+    while !exit_game {
         engine.init()?;
 
         if let Some(smc) = menu_command(&mut engine).await? {
             match smc {
                 MenuChoice::PlayOrResume => {
-                    engine.ui_wrapper.ui.render_additional = true;
-                    if !engine.is_game_running() {
-                        info!("Starting game..");
-                        let result = engine.start_game().await;
-                        match result {
-                            Ok(Some(goc)) => {
-                                match goc {
-                                    GameOverChoice::RESTART => {
-                                        engine.rebuild();
-                                        choice = Some(PlayOrResume);
-                                    },
-                                    GameOverChoice::EXIT => {
-                                        game_over = true;
+                    loop {
+                        engine.ui_wrapper.ui.render_additional = true;
+                        if !engine.is_game_running() {
+                            info!("Starting game..");
+                            let result = engine.start_game().await;
+                            match result {
+                                Ok(goc) => {
+                                    match goc {
+                                        TurnOutcome::Nothing => {}
+                                        TurnOutcome::PlayerTurnMade => {},
+                                        TurnOutcome::NewGame => {
+                                            engine.rebuild();
+                                        }
+                                        TurnOutcome::ExitToMenu => {
+                                            engine.rebuild();
+                                            break;
+                                        }
+                                        TurnOutcome::Quit => {
+                                            exit_game = true;
+                                            break;
+                                        }
                                     }
+                                },
+                                Err(e) => {
+                                    println!("Fatal error: {}", e);
+                                    engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
+                                    break;
                                 }
-                            },
-                            Err(e) => {
-                                println!("Fatal error: {}", e);
-                               engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
-                                break;
-                            },
-                            Ok(None) => {
-
                             }
                         }
                     }
                 },
                 MenuChoice::Quit => {
-                    game_over = true;
+                    exit_game = true;
                 },
                 _ => {
                     // anything else handled by the menu command

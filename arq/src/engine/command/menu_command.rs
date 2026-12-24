@@ -1,9 +1,9 @@
+use crate::ui::ui_util::verify_display_size;
 use crate::menu::Selection;
 use crate::menu::ToList;
 use std::convert::TryFrom;
 use crate::menu::Menu;
 use termion::input::TermRead;
-use crate::view::{verify_display_size, GenericInputResult, InputResult, View};
 use std::io;
 use log::info;
 use ratatui::CompletedFrame;

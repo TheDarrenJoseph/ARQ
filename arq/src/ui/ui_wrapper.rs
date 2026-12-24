@@ -1,3 +1,4 @@
+use crate::ui::ui_util::verify_display_size;
 use std::io;
 use std::time::Instant;
 
@@ -18,7 +19,6 @@ use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::{Draw, MenuChoice, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
-use crate::view::{verify_display_size, InputResult, View};
 use crate::widget::stateful::map_widget::MapWidget;
 use crate::widget::StatefulWidgetType;
 

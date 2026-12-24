@@ -6,12 +6,36 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
 use crate::map::position::{Area, Position};
+use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::resolution::Resolution;
 pub use crate::ui::resolution::MIN_RESOLUTION;
 
 enum Alignment {
     LEFT,
     RIGHT
+}
+
+pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mut TerminalManager<B>) {
+    loop {
+        let frame_size = terminal_manager.terminal.size().unwrap();
+        let result = check_display_size(Some(frame_size));
+        match result {
+            Err(_e) => {
+                terminal_manager.terminal.clear().expect("Terminal failed to clear!");
+                let error_paragraph = build_paragraph_multi(
+                    vec![String::from(
+                        "Window too small."),
+                         format!("Minimum is {}x{}", MIN_RESOLUTION.width, MIN_RESOLUTION.height),
+                         String::from("Please resize and hit any key to check again.") ]);
+                terminal_manager.terminal.draw(|frame|{
+                    frame.render_widget(error_paragraph, frame.area());
+                }).expect("Failed to draw the frame!");
+            },
+            _ => {
+                return;
+            }
+        }
+    }
 }
 
 pub fn build_paragraph_multi<'a>(messages: Vec<String>) -> Paragraph<'a> {

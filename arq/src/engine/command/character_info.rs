@@ -22,7 +22,6 @@ use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::{UIViewMode, UI};
 use crate::ui::ui_areas::{UIAreas, UI_AREA_NAME_MAIN};
 use crate::ui::ui_layout::LayoutType;
-use crate::view::View;
 use crate::widget::standard::usage_line::UsageCommand;
 use crate::widget::stateful::character_info_widget::{CharacterInfoWidget, CharacterInfoWidgetData, TabChoice};
 use crate::widget::stateful::container_choice_widget::{ContainerChoice, ContainerChoiceWidget};

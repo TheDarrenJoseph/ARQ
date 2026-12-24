@@ -1,5 +1,5 @@
-use crate::engine::command::game_over_command::{GameOverChoice, GameOverCommand};
-use crate::engine::command::combat_command::CombatCommand;
+use crate::engine::TurnOutcome;
+use crate::engine::command::game_over_command::{GameOverChoicesCommand};
 use crate::character::battle::Battle;
 use crate::character::builder::character_builder::{build_dev_player_inventory, CharacterBuilder, CharacterPattern};
 use crate::character::characters::Characters;
@@ -26,7 +26,6 @@ use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::resolution::Resolution;
 use crate::ui::ui::{build_ui, MenuChoice};
 use crate::ui::ui_wrapper::UIWrapper;
-use crate::view::View;
 use crate::widget::standard::character_stat_line::CharacterStatLineWidget;
 use crate::widget::standard::usage_line::UsageLineWidget;
 use crate::widget::{StandardWidgetType, StatefulWidgetType};
@@ -37,6 +36,7 @@ use std::io::{Error, ErrorKind};
 use termion::event::Key;
 use crate::engine::command::dialog_command::DialogCommand;
 use crate::engine::event::ui::TerminalEventHandler;
+use crate::engine::TurnOutcome::{ExitToMenu, Nothing, Quit};
 use crate::ui::ui::MenuChoice::PlayOrResume;
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
@@ -249,7 +249,7 @@ impl <B : Backend + Send> GameEngine<B> {
         }
     }
 
-    pub(crate) async fn start_game(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper>{
+    pub(crate) async fn start_game(&mut self) -> Result<TurnOutcome, ErrorWrapper>{
         let mut generated = false;
         while !generated {
             let init_result = self.initialise().await;
@@ -289,12 +289,16 @@ impl <B : Backend + Send> GameEngine<B> {
             //             // }
 
             let result = game_loop(self).await?;
-            if result.is_some() {
-                return Ok(result);
+
+            match result {
+                Nothing => {},
+                _ => {
+                    return Ok(result);
+                }
             }
         }
         //self.terminal_manager.terminal.clear()?;
-        Ok(None)
+        Ok(Nothing)
     }
 
     fn build_testing_inventory(&mut self) {
@@ -330,22 +334,18 @@ impl <B : Backend + Send> GameEngine<B> {
         return PlayerMovementResult { must_generate_map: false, level_change: None };
     }
 
-    async fn handle_game_over(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    async fn handle_game_over(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
         let player_score = self.levels.get_level_mut().characters.get_player_mut().unwrap().get_inventory_mut().get_loot_value();
-        let mut game_over_command = GameOverCommand::new(
+        let mut game_over_command = GameOverChoicesCommand::new(
             format!("You left the dungeon.\nLoot Total: {}", player_score),
             &mut self.ui_wrapper.terminal_manager,
             &mut self.ui_wrapper.terminal_event_handler
         );
 
-        let result = game_over_command.execute().await?;
-        if let Some(game_over_choice) = result.view_specific_result {
-            return Ok(Some(game_over_choice));
-        }
-        return Ok(None)
+   game_over_command.execute().await
     }
 
-    pub(crate) async fn handle_player_movement(&mut self, side: Side) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    pub(crate) async fn handle_player_movement(&mut self, side: Side) -> Result<TurnOutcome, ErrorWrapper> {
         let movement_result : PlayerMovementResult = self.attempt_player_movement(side).await;
 
         // If the player move results in an up/down level movement, handle this
@@ -365,14 +365,15 @@ impl <B : Backend + Send> GameEngine<B> {
                             respawn_player(self, level_change);
                         },
                         LevelChangeResult::OutOfDungeon => {
-                           return self.handle_game_over().await;
+                           let choice = self.handle_game_over().await?;
+                           return Ok(choice);
                         }
                     }
                 }
                 _ => {}
             }
         }
-        return Ok(None)
+        return Ok(Nothing)
     }
     
     pub(crate) async fn re_render_all(&mut self) -> Result<(), Error> {
@@ -382,25 +383,23 @@ impl <B : Backend + Send> GameEngine<B> {
         ui_wrapper.re_render_all(level.clone())
     }
 
-    pub(crate) async fn player_turn(&mut self) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    pub(crate) async fn player_turn(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
         let key = self.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         self.handle_input(key).await
     }
     
-    pub async fn handle_input(&mut self, key: Key) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    pub async fn handle_input(&mut self, key: Key) -> Result<TurnOutcome, ErrorWrapper> {
         let input_handler = &mut self.input_handler;
 
         let action = input_handler.handle_input(key).await;
         if let Some(a) = action {
-            let goc = self.handle_action(a, Some(key)).await?;
-            if let Some(goc) = goc {
-                return Ok(Some(goc));
-            }
+            let outcome = self.handle_action(a, Some(key)).await?;
+            return Ok(outcome)
         }
-        Ok(None)
+        Ok(Nothing)
     }
     
-    async fn handle_action(&mut self, action: PlayerAction, input: Option<Key>) -> Result<Option<GameOverChoice>, ErrorWrapper> {
+    async fn handle_action(&mut self, action: PlayerAction, input: Option<Key>) -> Result<TurnOutcome, ErrorWrapper> {
         let level = self.levels.get_level_mut();
         let _ui_wrapper = &mut self.ui_wrapper;
         
@@ -411,21 +410,19 @@ impl <B : Backend + Send> GameEngine<B> {
                         MenuChoice::PlayOrResume => {
                             // We just need to resume here
                             self.ui_wrapper.ui.render_additional = true;
-                            return Ok(None);
+                            return Ok(Nothing);
                         },
                         MenuChoice::Quit => {
-                            if self.is_game_running() {
-                                self.stop_game();
-                            }
-                            return Ok(None);
+                      self.stop_game();
+                            return Ok(ExitToMenu);
                         },
                         _ => {
                             // anything else handled by the menu command
-                            return Ok(None);
+                            return Ok(Nothing);
                         }
                     }
                 } else {
-                    Ok(None)
+                    Ok(Nothing)
                 }
             },
             PlayerAction::DevBeginCombat => {
@@ -437,14 +434,16 @@ impl <B : Backend + Send> GameEngine<B> {
                 npcs.push(characters.get_npcs().first().unwrap().clone());
                 let battle_characters = Characters::new(Some(player), npcs);
                 let battle = Battle { characters: battle_characters , in_progress: true };
-                let mut command = CombatCommand {
-                    level,
-                    ui: &mut self.ui_wrapper.ui,
-                    terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                    battle
-                };
-                command.execute().await?;
-                Ok(None)
+
+                // TODO transition to combat context
+                // let mut command = CombatCommand {
+                //     level,
+                //     ui: &mut self.ui_wrapper.ui,
+                //     terminal_manager: &mut self.ui_wrapper.terminal_manager,
+                //     battle
+                // };
+                // command.execute().await?;
+                Ok(Nothing)
             },
             PlayerAction::ShowCharacterInfo => {
                 let mut command = CharacterInfoCommand {
@@ -463,7 +462,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     let _input = bindings.get(&key);
                     //command.handle_input(input)?;
                 }
-                Ok(None)
+                Ok(Nothing)
             }
             PlayerAction::LookAround => {
                 let key_bindings = self.settings.key_bindings.command_specific_key_bindings.look_key_bindings.clone();
@@ -481,7 +480,7 @@ impl <B : Backend + Send> GameEngine<B> {
                     let input = bindings.get(&key);
                     command.handle_input(input).await?;
                 }
-                Ok(None)
+                Ok(Nothing)
             },
             PlayerAction::OpenNearby => {
                 let key_bindings = self.settings.key_bindings.command_specific_key_bindings.open_key_bindings.clone();
@@ -496,7 +495,7 @@ impl <B : Backend + Send> GameEngine<B> {
                 };
                 match command.execute().await {
                     Result::Ok(..) => {
-                        return Ok(None);
+                        return Ok(Nothing);
                     },
                     Err(error_wrapper) => {
                         return Err(error_wrapper);
@@ -504,14 +503,11 @@ impl <B : Backend + Send> GameEngine<B> {
                 }
             },
             PlayerAction::MovePlayer(side) => {
-                if let Some(game_over_choice) = self.handle_player_movement(side.clone()).await? {
-                    return Ok(Some(game_over_choice));
-                } else {
-                    return Ok(None);
-                }
+                let outcome = self.handle_player_movement(side.clone()).await?;
+                return Ok(outcome);
             },
             _ => {
-                return Ok(None);
+                return Ok(Nothing);
             }
         }
     }

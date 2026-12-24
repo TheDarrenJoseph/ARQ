@@ -1,6 +1,9 @@
 /*
    Triggers the "Game Over" screen for when you die/escape the dungeon
 */
+use crate::TurnOutcome::NewGame;
+use crate::MenuChoice::Quit;
+use crate::TurnOutcome;
 use ratatui::CompletedFrame;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::Style;
@@ -8,64 +11,67 @@ use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use termion::event::Key;
 use crate::ErrorWrapper;
 use crate::engine::command::command::Command;
-use crate::engine::command::game_over_command::GameOverChoice::{EXIT, RESTART};
 use crate::engine::command::menu_command::MenuCommand;
 use crate::engine::event::ui::TerminalEventHandler;
+use crate::engine::TurnOutcome::{ExitToMenu, Nothing};
 use crate::map::position::Area;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::{MenuChoice, UI};
-use crate::view::{GenericInputResult, InputResult};
 use crate::widget::{Focusable, StatefulWidgetType};
 use crate::widget::stateful::button_widget::{build_button, ButtonWidget};
 use crate::widget::widgets::WidgetList;
 
-pub struct GameOverCommand<'a, B: 'static + ratatui::backend::Backend> {
+/*
+    Presents the "Game Over" menu and the player choices for starting a new run or to quit back to the menu
+ */
+pub struct GameOverChoicesCommand<'a, B: 'static + ratatui::backend::Backend> {
     message: String,
     terminal_manager: &'a mut TerminalManager<B>,
     terminal_event_handler: &'a mut TerminalEventHandler,
     widget_list: WidgetList,
 }
 
-pub enum GameOverChoice {
-    RESTART,
-    EXIT
-}
 
-impl<B: ratatui::backend::Backend + Send> Command<InputResult<GameOverChoice>> for GameOverCommand<'_, B> {
-    async fn execute(&mut self) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
+// pub enum GameOverMenuChoices {
+//     Restart(String::from("Restart"))
+//
+// }
+
+impl<B: ratatui::backend::Backend + Send> Command<TurnOutcome> for GameOverChoicesCommand<'_, B> {
+    async fn execute(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
         // Select the first widget
         if self.widget_list.widgets.len() > 0 {
             self.widget_list.widgets[0].focus();
         }
 
         self.terminal_manager.terminal.clear()?;
-        self.draw(None)?;
 
-        let mut input_result = self.handle_input(None).await?;
-        while !input_result.generic_input_result.done {
-            input_result = self.handle_input(None).await?;
+        loop {
             self.draw(None)?;
+            match self.handle_input().await? {
+                Nothing => { continue; }
+                outcome => { return Ok(outcome)}
+            }
         }
-
-        return Ok(input_result);
     }
 }
 
-impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
+impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
     pub fn new(
         message: String,
         terminal_manager: &'a mut TerminalManager<B>,
         terminal_event_handler: &'a mut TerminalEventHandler,
-    ) -> GameOverCommand<'a, B> {
+    ) -> GameOverChoicesCommand<'a, B> {
         let widget_list = WidgetList {
             widget_index: Some(0),
             widgets: vec![
                 build_button(7, String::from("Restart")),
-                build_button(7, String::from("Exit")),
+                build_button(7, String::from("Exit to Menu")),
+                build_button(7, String::from("Quit")),
             ],
         };
 
-        GameOverCommand {
+        GameOverChoicesCommand {
             message,
             terminal_manager,
             terminal_event_handler,
@@ -109,7 +115,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
         })?);
     }
 
-    async fn handle_input(&mut self, input: Option<Key>) -> Result<InputResult<GameOverChoice>, ErrorWrapper> {
+    async fn handle_input(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
         let mut target_widget = None;
         match self.widget_list.widget_index {
             Some(idx) => {
@@ -133,10 +139,12 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
                             StatefulWidgetType::Button(button) => {
                                 log::info!("Current widget: {}", button.get_name());
                                 // TODO have internal result / name mappings
-                                if button.get_name() == "Exit" {
-                                    return Ok(InputResult { generic_input_result: GenericInputResult { done: true, requires_view_refresh: false }, view_specific_result: Some(EXIT)});
-                                } else if button.get_name() == "Restart" {
-                                    return Ok(InputResult { generic_input_result: GenericInputResult { done: true, requires_view_refresh: false }, view_specific_result: Some(RESTART)});
+                                if button.get_name() == "Restart" {
+                                    return Ok(NewGame);
+                                } else if button.get_name() == "Exit to Menu" {
+                                    return Ok(ExitToMenu);
+                                } else if button.get_name() == "Quit" {
+                                    return Ok(TurnOutcome::Quit);
                                 }
                             },
                             _ => {}
@@ -147,7 +155,6 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverCommand<'_, B> {
             },
             _ => {}
         }
-
-        return Ok(InputResult { generic_input_result: GenericInputResult { done: false, requires_view_refresh: false }, view_specific_result: None});
+        return Ok(Nothing);
     }
 }
