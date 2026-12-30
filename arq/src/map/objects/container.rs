@@ -1,3 +1,4 @@
+use crate::map::objects::loot::LootScore;
 use std::convert::TryInto;
 use std::fmt;
 use std::io::{Error, ErrorKind};
@@ -387,17 +388,19 @@ impl Container {
         return self.get_weight_total() - self.get_self_item().weight_in_kgs.clone();
     }
 
-    pub fn get_loot_value(&self) -> u32 {
-        let mut loot_total = 0;
+    pub fn get_loot_value(&self) -> LootScore {
+        let mut loot_total = LootScore {
+            value_in_squires: 0
+        };
         for c in &self.contents {
             match c.container_type {
                 ContainerType::ITEM => {
-                    loot_total += c.get_self_item().value_in_squires;
+                    loot_total.value_in_squires += c.get_self_item().value_in_squires;
                 }
                 ContainerType::OBJECT | ContainerType::AREA => {
-                    loot_total += c.get_self_item().value_in_squires;
+                    loot_total.value_in_squires += c.get_self_item().value_in_squires;
                     for c in c.get_contents() {
-                        loot_total += c.get_loot_value();
+                        loot_total.value_in_squires += c.get_loot_value().value_in_squires;
                     }
                 }
             }
@@ -849,7 +852,7 @@ mod tests {
         // WHEN we call to get the total item value
         let total_value = container.get_loot_value();
         // THEN we expect 0 to be returned
-        assert_eq!(0, total_value);
+        assert_eq!("0R 0b 0s", total_value.describe_formally());
     }
 
     #[test]
@@ -895,7 +898,7 @@ mod tests {
         // WHEN we call to get their total value
         let total_value = container.get_loot_value();
         // THEN we expect the total of all the item values to be returned
-        assert_eq!(150, total_value);
+        assert_eq!("0R 12b 6s", total_value.describe_formally());
     }
 
     #[test]

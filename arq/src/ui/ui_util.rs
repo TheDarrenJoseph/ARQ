@@ -3,7 +3,7 @@ use std::io::{Error, ErrorKind};
 use ratatui::layout::{Rect, Size};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::Paragraph;
+use ratatui::widgets::{Paragraph, Wrap};
 
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
@@ -56,10 +56,10 @@ pub fn build_paragraph_multi<'a>(messages: Vec<String>) -> Paragraph<'a> {
 }
 
 pub fn build_paragraph<'a>(text: String) -> Paragraph<'a> {
-    let spans = vec![Line::from(Span::raw(text.clone()))];
-    let paragraph = Paragraph::new(spans)
+    let paragraph = Paragraph::new(text)
         .style(Style::default())
-        .alignment(ratatui::layout::Alignment::Left);
+        .alignment(ratatui::layout::Alignment::Left)
+        .wrap(Wrap { trim: true });
     paragraph
 }
 

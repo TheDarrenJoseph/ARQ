@@ -1,3 +1,4 @@
+use crate::map::objects::loot::LootScore;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
@@ -9,7 +10,7 @@ use crate::character::character_details::CharacterDetails;
 pub struct CharacterStatLineWidget {
     level: i32,
     health: i8,
-    loot_score: u32,
+    loot_score: LootScore,
     character_details: CharacterDetails,
 }
 
@@ -18,7 +19,7 @@ impl CharacterStatLineWidget {
         level: i32,
         health: i8,
         character_details: CharacterDetails,
-        loot_score: u32,
+        loot_score: LootScore,
     ) -> CharacterStatLineWidget {
         CharacterStatLineWidget {
             level,
@@ -40,11 +41,11 @@ impl CharacterStatLineWidget {
         self.health = health;
     }
 
-    pub fn get_loot_score(&self) -> u32 {
-        self.loot_score
+    pub fn get_loot_score(&self) -> &LootScore {
+        &self.loot_score
     }
 
-    pub fn set_loot_score(&mut self, loot_score: u32) {
+    pub fn set_loot_score(&mut self, loot_score: LootScore) {
         self.loot_score = loot_score;
     }
 
@@ -96,7 +97,7 @@ impl Widget for CharacterStatLineWidget {
 
         let loot_offset = calculate_offset(health_offset, health_header, loot_text);
         let loot_header = String::from("Loot: ");
-        let loot_text = format!("{:0>6}", self.loot_score.to_string());
+        let loot_text = format!("{:0>6}", self.loot_score.describe_formally());
         buf.set_string(
             loot_offset,
             area.y,

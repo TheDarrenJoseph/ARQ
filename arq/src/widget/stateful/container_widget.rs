@@ -27,6 +27,7 @@ use std::convert::TryInto;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use uuid::Uuid;
+use crate::map::objects::loot::LootScore;
 
 #[derive(Debug, Clone)]
 pub struct ContainerWidget {
@@ -444,7 +445,7 @@ fn build_item_column_text(column: &Column, item: &Item) -> String {
             }
         }
         "WEIGHT (Kg)" => item.get_weight_grams().to_string(),
-        "VALUE" => item.get_value_in_squires().to_string(),
+        "VALUE" => item.describe_loot_value(),
         _ => "".to_string(),
     }
 }
@@ -454,7 +455,7 @@ fn build_container_column_text(column: &Column, container: &Container) -> String
     match column.name.as_str() {
         "NAME" => self_item.get_name(),
         "WEIGHT (Kg)" => container.get_weight_total().to_string(),
-        "VALUE" => container.get_loot_value().to_string(),
+        "VALUE" => container.get_loot_value().describe_summarised().to_string(),
         _ => "".to_string(),
     }
 }
@@ -564,24 +565,18 @@ impl StatefulWidget for ContainerWidget {
                         total_area_rect.width / 2,
                         total_area_rect.height,
                     );
+                    let item_summary_area = item_details_block.inner(item_details_area);
                     item_details_block.render(item_details_area, buf);
 
                     let self_item = c.get_self_item();
 
                     let item_summary = build_paragraph(format!(
-                        "{:?} ({})",
-                        self_item.get_type(),
-                        self_item.get_form().clone().name()
+                        "This is a {} {}\n\
+                         It is worth: {}",
+                        self_item.material_type.name(),
+                        self_item.get_form().clone().name(),
+                        LootScore { value_in_squires: self_item.get_value_in_squires()}.describe_friendly()
                     ));
-                    // 1 line summary
-                    let item_summary_area = Rect::new(
-                        // + 1 to avoid borders
-                        item_details_area.x + 1,
-                        item_details_area.y + 1,
-                        // - 1 to avoid right-hand border
-                        item_details_area.width - 1,
-                        1,
-                    );
                     item_summary.render(item_summary_area, buf);
                 }
 

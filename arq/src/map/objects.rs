@@ -5,4 +5,5 @@ pub mod weapon_builder;
 pub mod weapon_library;
 pub mod item_builder;
 pub mod builder;
-mod item_library;
+pub mod item_library;
+pub mod loot;

@@ -12,7 +12,7 @@ use uuid::Uuid;
 use crate::engine::pathfinding::Pathfinding;
 use crate::map::objects::container::{Container, ContainerType};
 use crate::map::objects::door::build_door;
-use crate::map::objects::items::{Item, MaterialType};
+use crate::map::objects::items::{Item, ItemForm, MaterialType};
 use crate::map::position::{Area, Position, Side, build_square_area};
 use crate::map::room::{Room, build_room};
 use crate::map::tile::TileType::{Door, Entry, Exit, NoTile, Wall};
@@ -103,10 +103,11 @@ pub fn build_dev_chest() -> Container {
     );
 
     // Items totalling 7 weight
-    let bronze_bar = Item::new(
+    let bronze_bar = Item::new_with_form(
         Uuid::new_v4(),
         "Bronze Bar".to_owned(),
         MaterialType::BRONZE,
+        ItemForm::BAR,
         'X',
         1.0,
         50,

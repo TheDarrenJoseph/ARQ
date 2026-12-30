@@ -381,7 +381,7 @@ impl<'a, B: Backend + Send> GameEngine<B> {
             .get_loot_value();
         let mut game_over_command = GameOverChoicesCommand::new(format!(
             "You left the dungeon.\nLoot Total: {}",
-            player_score
+            player_score.describe_formally()
         ));
 
         // Build the main state provided to all commands

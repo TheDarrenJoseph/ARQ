@@ -4,6 +4,7 @@ use uuid::Uuid;
 
 use crate::character::equipment::EquipmentSlot;
 use crate::map::objects::item_library::Coin;
+use crate::map::objects::loot::LootScore;
 use crate::map::objects::weapon_builder::{WeaponBuilder};
 use crate::map::tile::{Colour, Symbol};
 
@@ -179,6 +180,12 @@ impl Item {
     pub fn get_value_in_squires(&self) -> u32 {
         self.value_in_squires.clone()
     }
+    pub fn describe_loot_value(&self) -> String {
+        LootScore {
+            value_in_squires: self.value_in_squires,
+        }.describe_summarised()
+    }
+
     pub fn is_container(&self) -> bool {
         self.item_type == ItemType::CONTAINER
     }
