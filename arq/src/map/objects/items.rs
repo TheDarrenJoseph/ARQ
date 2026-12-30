@@ -1,7 +1,8 @@
+use std::sync::LazyLock;
 use uuid::Uuid;
 
 use crate::character::equipment::EquipmentSlot;
-use crate::map::objects::weapon_builder::BladedWeaponType;
+use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBuilder};
 use crate::map::tile::{Colour, Symbol};
 
 const DEFAULT_SYMBOL: Symbol = Symbol {
@@ -114,16 +115,16 @@ impl Dimensions {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
-    id: Uuid,
-    item_type: ItemType,
-    item_form: ItemForm,
+    pub(super) id: Uuid,
+    pub item_type: ItemType,
+    pub item_form: ItemForm,
     pub material_type: MaterialType,
     // Future TODO add Dimensions once we have standardised item building
-    name: String,
+    pub name: String,
     pub symbol: Symbol,
     pub weight: f32, // weight in Kilograms
     pub value: i32,
-    equipment_slot: Option<EquipmentSlot>,
+    pub equipment_slot: Option<EquipmentSlot>,
 }
 
 impl Item {
@@ -266,33 +267,6 @@ impl Item {
             item_type: ItemType::CONTAINER,
             item_form: ItemForm::OTHER(name.clone()),
             material_type: MaterialType::UNKNOWN,
-            name,
-            symbol: Symbol::new(symbol, Colour::White),
-            weight,
-            value,
-            equipment_slot: None,
-        }
-    }
-
-    /*
-    TODO Use WeaponBuilder instead
-      Builds an Item with the type of ItemType::WEAPON,
-     */
-    pub fn weapon(
-        id: Uuid,
-        name: String,
-        item_form: ItemForm,
-        material_type: MaterialType,
-        symbol: char,
-        weight: f32,
-        value: i32,
-        weapon: Weapon,
-    ) -> Item {
-        Item {
-            id,
-            item_type: ItemType::WEAPON(weapon),
-            item_form,
-            material_type,
             name,
             symbol: Symbol::new(symbol, Colour::White),
             weight,

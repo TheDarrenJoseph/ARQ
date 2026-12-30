@@ -1,3 +1,4 @@
+use std::sync::LazyLock;
 use uuid::Uuid;
 
 use crate::character::equipment::EquipmentSlot;
@@ -18,26 +19,27 @@ pub struct WeaponBlueprint {
 }
 
 impl WeaponBlueprint {
-    /* Abstract damage amount */
-    fn determine_damage(material_type: MaterialType) -> Result<i32, ErrorWrapper> {
-        return match material_type {
-            MaterialType::IRON => Ok(20),
-            MaterialType::STEEL => Ok(30),
-            MaterialType::SILVER => Ok(18),
-            MaterialType::GOLD => Ok(10),
-            // Future TODO potentially allow UNKNOWN types, but we'd need to provide data for it's properties as a weapon
-            _ => Err(ErrorWrapper::new_internal(format!(
-                "Unsupported material type for a weapon: {:?}",
-                material_type
-            ))),
-        };
+    pub fn new_prefedined(
+        material_type: MaterialType,
+        item_form: ItemForm,
+    ) -> WeaponBlueprint {
+        let result = WeaponBlueprint::new(
+            material_type.clone(),
+            item_form.clone(),
+        );
+
+        if result.is_ok() {
+            result.unwrap()
+        } else {
+            panic!("Error when creating predefined weapon blueprint for {:?} and {:?}", material_type, item_form)
+        }
     }
 
     pub fn new(
         material_type: MaterialType,
         item_form: ItemForm,
     ) -> Result<WeaponBlueprint, ErrorWrapper> {
-        let material_strength = Self::determine_damage(material_type.clone())?;
+        let material_strength = Self::material_damage(material_type.clone())?;
         let density_grams_cm3 = material_type.density_grams_cm3() as f32;
 
         let weight_kg: f32 = match item_form.clone() {
@@ -78,12 +80,27 @@ impl WeaponBlueprint {
             equipment_slot: None,
         })
     }
+
+    /* Abstract damage amount */
+    fn material_damage(material_type: MaterialType) -> Result<i32, ErrorWrapper> {
+        return match material_type {
+            MaterialType::IRON => Ok(20),
+            MaterialType::STEEL => Ok(30),
+            MaterialType::SILVER => Ok(18),
+            MaterialType::GOLD => Ok(10),
+            // Future TODO potentially allow UNKNOWN types, but we'd need to provide data for it's properties as a weapon
+            _ => Err(ErrorWrapper::new_internal(format!(
+                "Unsupported material type for a weapon: {:?}",
+                material_type
+            ))),
+        };
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum BladedWeaponType {
     DAGGER,
-    ARMING,
+    SHORT,
     LONG,
 }
 
@@ -91,7 +108,7 @@ impl BladedWeaponType {
     pub fn name(&self) -> String {
         return match self {
             BladedWeaponType::DAGGER => String::from("Dagger"),
-            BladedWeaponType::ARMING => String::from("Arming Sword"),
+            BladedWeaponType::SHORT => String::from("Short Sword"),
             BladedWeaponType::LONG => String::from("Longsword"),
         };
     }
@@ -105,7 +122,7 @@ impl BladedWeaponType {
                     length: 43.0,
                 }
             }
-            BladedWeaponType::ARMING => {
+            BladedWeaponType::SHORT => {
                 Dimensions {
                     height: 0.4,  // ~4mm blade thickness
                     width: 4.5,   // ~45mm blade width
@@ -123,48 +140,52 @@ impl BladedWeaponType {
     }
 }
 
-pub struct WeaponBuilder {
-    blueprint: WeaponBlueprint,
+pub struct WeaponBuilder<'a> {
+    blueprint: &'a WeaponBlueprint,
 }
 
-impl WeaponBuilder {
-    pub fn new(blueprint: WeaponBlueprint) -> WeaponBuilder {
+impl<'a> WeaponBuilder<'a> {
+    pub fn new(blueprint: &'a WeaponBlueprint) -> WeaponBuilder<'a> {
         WeaponBuilder { blueprint }
     }
 
     pub fn build(&self) -> Item {
         let blueprint = &self.blueprint;
-        Item::weapon(
-            Uuid::new_v4(),
-            blueprint.name.clone(),
-            ItemForm::OTHER(blueprint.name.clone()),
-            blueprint.material_type.clone(),
-            blueprint.symbol.character.clone(),
-            blueprint.weight.clone(),
-            blueprint.value.clone(),
-            blueprint.weapon.clone(),
-        )
+        Item {
+            id: Uuid::new_v4(),
+            item_type: blueprint.item_type.clone(),
+            item_form: blueprint.item_form.clone(),
+            material_type: blueprint.material_type.clone(),
+            name: blueprint.name.clone(),
+            symbol: blueprint.symbol.clone(),
+            weight: blueprint.weight.clone(),
+            value: blueprint.value.clone(),
+            equipment_slot: None,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
     use crate::map::objects::items::{ItemForm, ItemType, MaterialType, Weapon};
     use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBlueprint, WeaponBuilder};
+    use crate::map::objects::weapon_library::STEEL_SHORTSWORD;
 
     #[test]
-    pub fn test_build_steel_dagger() {
+    pub fn test_build_library_steel_dagger() {
         // GIVEN a builder with the relevant blueprint for a Steel Dagger
         let blueprint = WeaponBlueprint::new(
             MaterialType::STEEL,
             ItemForm::BLADED(BladedWeaponType::DAGGER),
         )
         .unwrap();
-        let builder = WeaponBuilder::new(blueprint);
+        let builder = WeaponBuilder::new(&blueprint);
 
-        // WHEN we call to build the item
+        // WHEN we call build
         let weapon = builder.build();
 
+        // THEN we expect everything to match out expectations
         assert_eq!(
             ItemType::WEAPON(Weapon { damage: 30 }),
             weapon.get_type().clone()
@@ -175,18 +196,15 @@ mod tests {
     }
 
     #[test]
-    pub fn test_build_steel_arming_sword() {
-        // GIVEN a builder with the relevant blueprint for a Steel Arming Sword
-        let blueprint = WeaponBlueprint::new(
-            MaterialType::STEEL,
-            ItemForm::BLADED(BladedWeaponType::ARMING),
-        )
-        .unwrap();
+    pub fn test_build_library_steel_short_sword() {
+        // GIVEN a builder with the relevant blueprint for a Steel Shortsword
+        let blueprint = LazyLock::force(&STEEL_SHORTSWORD);
         let builder = WeaponBuilder::new(blueprint);
 
-        // WHEN we call to build the item
+        // WHEN we call build
         let weapon = builder.build();
 
+        // THEN we expect everything to match out expectations
         assert_eq!(
             ItemType::WEAPON(Weapon { damage: 30 }),
             weapon.get_type().clone()
@@ -197,18 +215,15 @@ mod tests {
     }
 
     #[test]
-    pub fn test_build_steel_long_sword() {
+    pub fn test_build_libary_steel_long_sword() {
         // GIVEN a builder with the relevant blueprint for a Steel Long Sword
-        let blueprint = WeaponBlueprint::new(
-            MaterialType::STEEL,
-            ItemForm::BLADED(BladedWeaponType::LONG),
-        )
-        .unwrap();
+        let blueprint = LazyLock::force(&STEEL_SHORTSWORD);
         let builder = WeaponBuilder::new(blueprint);
 
-        // WHEN we call to build the item
+        // WHEN we call build
         let weapon = builder.build();
 
+        // THEN we expect everything to match out expectations
         assert_eq!(
             ItemType::WEAPON(Weapon { damage: 30 }),
             weapon.get_type().clone()

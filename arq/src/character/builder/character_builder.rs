@@ -1,3 +1,4 @@
+use std::sync::LazyLock;
 use uuid::Uuid;
 
 use crate::character::builder::character_builder::CharacterType::{GoblinWarrior, NewPlayer};
@@ -10,6 +11,7 @@ use crate::error::errors::ErrorWrapper;
 use crate::map::objects::container::{Container, ContainerType};
 use crate::map::objects::items::{Item, ItemForm, MaterialType};
 use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBlueprint, WeaponBuilder};
+use crate::map::objects::weapon_library::{IRON_DAGGER, STEEL_SHORTSWORD};
 use crate::map::position::Position;
 use crate::map::tile::{Colour, Symbol};
 
@@ -117,14 +119,10 @@ impl CharacterPattern {
     pub fn new_player() -> Result<CharacterPattern, ErrorWrapper> {
         let attributes: Vec<AttributeScore> = AttributeScores::default().scores;
 
-        // Builds a "Steel Arming Sword" for the player to wield as PRIMARY
-        let blueprint = WeaponBlueprint::new(
-            MaterialType::STEEL,
-            ItemForm::BLADED(BladedWeaponType::ARMING),
-        )
-        .unwrap();
-        let weapon_builder = WeaponBuilder::new(blueprint);
-        let sword = weapon_builder.build();
+        let blueprint = LazyLock::force(&STEEL_SHORTSWORD);
+        let builder = WeaponBuilder::new(blueprint);
+        let sword = builder.build();
+        
         let equipped_sword = Container::wrap(sword.clone());
         let mut equipment = Equipment::new();
         equipment
@@ -152,13 +150,10 @@ impl CharacterPattern {
     }
 
     pub fn goblin() -> Result<CharacterPattern, ErrorWrapper> {
-        let blueprint = WeaponBlueprint::new(
-            MaterialType::IRON,
-            ItemForm::BLADED(BladedWeaponType::DAGGER),
-        )
-        .unwrap();
-        let weapon_builder = WeaponBuilder::new(blueprint);
-        let dagger = weapon_builder.build();
+        let blueprint = LazyLock::force(&IRON_DAGGER);
+        let builder = WeaponBuilder::new(blueprint);
+        let dagger = builder.build();
+        
         let equipped_dagger = Container::wrap(dagger.clone());
         let mut equipment = Equipment::new();
         equipment
