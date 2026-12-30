@@ -1,9 +1,10 @@
 use std::io::Error;
 
 use log::{error, info};
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandResult};
+use crate::engine::command::CommandState;
 use crate::engine::game_engine::GameEngine;
-use crate::engine::command::menu_command::MenuCommand;
+use crate::engine::command::menu_command::{MenuCommand, MenuResult};
 use crate::error::errors::ErrorWrapper;
 use crate::menu;
 use crate::settings::Settings;
@@ -12,16 +13,23 @@ use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::WidgetList;
 use crate::widget::StatefulWidgetType;
 
-pub async fn menu_command<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<Option<MenuChoice>, ErrorWrapper> {
+pub async fn start_menu<B: ratatui::backend::Backend + Send>(
+    engine: &mut GameEngine<B>
+) -> Result<CommandResult<MenuResult>, ErrorWrapper> {
     engine.ui_wrapper.ui.hide_console();
 
     let is_game_running = engine.is_game_running();
     let mut command = MenuCommand {
-        engine,
         menu: menu::build_start_menu(is_game_running)
     };
 
-    let result = command.execute().await;
+    let command_state = CommandState {
+        levels: &mut engine.levels,
+        ui_wrapper: &mut engine.ui_wrapper,
+        settings: engine.settings.clone()
+    };
+
+    let result = command.execute(command_state).await;
     engine.ui_wrapper.ui.show_console();
     result
 }

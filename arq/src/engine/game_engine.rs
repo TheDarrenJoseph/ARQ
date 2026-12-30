@@ -4,14 +4,14 @@ use crate::character::battle::Battle;
 use crate::character::builder::character_builder::{build_dev_player_inventory, CharacterBuilder, CharacterPattern};
 use crate::character::characters::Characters;
 use crate::engine::command::character_info::CharacterInfoCommand;
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandIntent, CommandResult};
 use crate::engine::command::generate_map::GenerateMapCommand;
 use crate::engine::command::look_command::LookCommand;
 use crate::engine::command::open_command::OpenCommand;
 use crate::engine::command::util::CurrentContainersData;
 use crate::engine::engine_helpers::game_loop::game_loop;
 use crate::engine::engine_helpers::input_handler::InputHandler;
-use crate::engine::engine_helpers::menu::menu_command;
+use crate::engine::engine_helpers::menu::start_menu;
 use crate::engine::engine_helpers::spawning::{respawn_npcs, respawn_player};
 use crate::engine::level::{init_level_manager, LevelChange, LevelChangeResult, Levels};
 use crate::error::errors::ErrorWrapper;
@@ -33,9 +33,12 @@ use rand_seeder::Seeder;
 use ratatui::backend::Backend;
 use std::io::{Error, ErrorKind};
 use crossterm::event::KeyCode;
+use crate::engine::command::{CommandContext, CommandState};
 use crate::engine::command::dialog_command::DialogCommand;
+use crate::engine::command::menu_command::{MenuCommand, MenuSideEffect};
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::TurnOutcome::{ExitToMenu, Nothing};
+use crate::menu;
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::stateful::console_input_widget::ConsoleInputState;
@@ -46,10 +49,11 @@ pub struct GameEngine<B: 'static + Backend>  {
     pub levels: Levels,
     sound_sinks: Option<SoundSinks>,
     game_running : bool,
-    pub(crate) input_handler: InputHandler
+    pub(crate) input_handler: InputHandler,
+    command_context: CommandContext
 }
 
-impl <B : Backend + Send> GameEngine<B> {
+impl <'a, B : Backend + Send> GameEngine<B> {
     pub fn is_game_running(&self) -> bool {
         self.game_running
     }
@@ -72,7 +76,9 @@ impl <B : Backend + Send> GameEngine<B> {
 
 
     // Updates the game to reflect current settings
-    pub(crate) fn update_from_settings(&mut self) -> Result<(), ErrorWrapper>  {
+    pub(crate) fn update_from_settings(&mut self, settings: Settings) -> Result<(), ErrorWrapper>  {
+        self.settings = settings;
+
         let _fog_of_war = self.settings.is_fog_of_war();
         let map_seed = self.settings.get_rng_seed().ok_or( Error::new(ErrorKind::NotFound, "Failed to retrieve map seed"))?;
         info!("Map seed updated to: {}", map_seed);
@@ -171,22 +177,24 @@ impl <B : Backend + Send> GameEngine<B> {
         }
     }
 
-    async fn generate_map(&mut self) -> Result<Map, ErrorWrapper> {
-        let mut generate_map_command = GenerateMapCommand {
+    async fn generate_map(&mut self) -> Result<CommandResult<Map>, ErrorWrapper> {
+        let mut generate_map_command = GenerateMapCommand {};
+        // Build the main state provided to all commands
+        let command_state = CommandState {
             levels: &mut self.levels,
-            ui: &mut self.ui_wrapper.ui,
-            terminal_manager: &mut self.ui_wrapper.terminal_manager,
-            terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler
+            ui_wrapper: &mut self.ui_wrapper,
+            settings: self.settings.clone()
         };
-
-        return generate_map_command.execute().await;
+        return generate_map_command.execute(command_state).await;
     }
 
     async fn initialise(&mut self) -> Result<(), ErrorWrapper> {
         self.ui_wrapper.print_and_re_render(String::from("Generating a new level.."))?;
 
-        let map = self.generate_map().await.unwrap();
-        self.levels.add_level(map);
+        let command_result = self.generate_map().await.unwrap();
+        self.levels.add_level(
+            command_result.result
+        );
         return match self.initialise_characters() {
             Err(e) => {
                 Err(e)
@@ -245,7 +253,7 @@ impl <B : Backend + Send> GameEngine<B> {
         }
     }
 
-    pub(crate) async fn start_game(&mut self) -> Result<TurnOutcome, ErrorWrapper>{
+    pub(crate) async fn start_game(&mut self) -> Result<CommandResult<TurnOutcome>, ErrorWrapper>{
         let mut generated = false;
         while !generated {
             let init_result = self.initialise().await;
@@ -259,11 +267,14 @@ impl <B : Backend + Send> GameEngine<B> {
                     // Rebuild the engine to reset the seed and try again
                     log::error!("Initialisation failed with error {}. Trying another map seed...", e);
                     let mut error_dialog = DialogCommand::new(
-                        String::from("Initialisation failed, trying another map seed..."),
-                        &mut self.ui_wrapper.terminal_manager,
-                        &mut self.ui_wrapper.terminal_event_handler,
+                        String::from("Initialisation failed, trying another map seed...")
                     );
-                    error_dialog.execute().await?;
+                    let command_state = CommandState {
+                        levels: &mut self.levels,
+                        ui_wrapper: &mut self.ui_wrapper,
+                        settings: self.settings.clone()
+                    };
+                    error_dialog.execute(command_state).await?;
                     self.rebuild();
                 }
             }
@@ -305,18 +316,22 @@ impl <B : Backend + Send> GameEngine<B> {
         return PlayerMovementResult { must_generate_map: false, level_change: None };
     }
 
-    async fn handle_game_over(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
+    async fn handle_game_over(&mut self) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
         let player_score = self.levels.get_level_mut().characters.get_player_mut().unwrap().get_inventory_mut().get_loot_value();
         let mut game_over_command = GameOverChoicesCommand::new(
-            format!("You left the dungeon.\nLoot Total: {}", player_score),
-            &mut self.ui_wrapper.terminal_manager,
-            &mut self.ui_wrapper.terminal_event_handler
+            format!("You left the dungeon.\nLoot Total: {}", player_score)
         );
 
-   game_over_command.execute().await
+        // Build the main state provided to all commands
+        let command_state = CommandState {
+            levels: &mut self.levels,
+            ui_wrapper: &mut self.ui_wrapper,
+            settings: self.settings.clone()
+        };
+   game_over_command.execute(command_state).await
     }
 
-    pub(crate) async fn handle_player_movement(&mut self, side: Side) -> Result<TurnOutcome, ErrorWrapper> {
+    pub(crate) async fn handle_player_movement(&mut self, side: Side) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
         let movement_result : PlayerMovementResult = self.attempt_player_movement(side).await;
 
         // If the player move results in an up/down level movement, handle this
@@ -324,7 +339,7 @@ impl <B : Backend + Send> GameEngine<B> {
         if let Some(level_change) = level_change_option {
             let mut map : Option<Map> = None;
             if movement_result.must_generate_map {
-                map = Some(self.generate_map().await.unwrap());
+                map = Some(self.generate_map().await.unwrap().result);
             }
             let levels = &mut self.levels;
 
@@ -344,7 +359,7 @@ impl <B : Backend + Send> GameEngine<B> {
                 _ => {}
             }
         }
-        return Ok(Nothing)
+        return Ok(CommandResult::for_done(Nothing))
     }
     
     pub(crate) async fn re_render_all(&mut self) -> Result<(), ErrorWrapper> {
@@ -354,127 +369,171 @@ impl <B : Backend + Send> GameEngine<B> {
         ui_wrapper.re_render_all(level.clone())
     }
 
-    pub(crate) async fn player_turn(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
+    pub(crate) async fn player_turn(&mut self) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
         let key = self.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         self.handle_input(key).await
     }
     
-    pub async fn handle_input(&mut self, key: KeyCode) -> Result<TurnOutcome, ErrorWrapper> {
+    pub async fn handle_input(&mut self, key: KeyCode) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
         let input_handler = &mut self.input_handler;
 
-        let action = input_handler.handle_input(key).await;
-        if let Some(a) = action {
-            let outcome = self.handle_action(a, Some(key)).await?;
-            return Ok(outcome)
-        }
-        Ok(Nothing)
-    }
-    
-    async fn handle_action(&mut self, action: PlayerAction, input: Option<KeyCode>) -> Result<TurnOutcome, ErrorWrapper> {
-        let level = self.levels.get_level_mut();
-        let _ui_wrapper = &mut self.ui_wrapper;
-        
-        match action {
-            PlayerAction::Escape => {
-                if let Some(smc) = menu_command(self).await? {
-                    match smc {
-                        MenuChoice::PlayOrResume => {
-                            // We just need to resume here
-                            self.ui_wrapper.ui.render_additional = true;
-                            return Ok(Nothing);
-                        },
-                        MenuChoice::Quit => {
-                      self.stop_game();
-                            return Ok(ExitToMenu);
-                        },
-                        _ => {
-                            // anything else handled by the menu command
-                            return Ok(Nothing);
+        let action_result = input_handler.handle_input(key).await;
+        if let Some(action) = action_result {
+
+            // Build the main state provided to all commands
+            let command_state = CommandState {
+                levels: &mut self.levels,
+                ui_wrapper: &mut self.ui_wrapper,
+                settings: self.settings.clone()
+            };
+
+            // Handle execution (and re-execution) of the command depending on current context
+            // This will continue until we reach one of the exit results from the command
+
+            let mut command_intent : CommandIntent = CommandIntent::Continue;
+            match self.command_context {
+                CommandContext::MapView(ref side_result) => {
+                    if let Some(side) = side_result {
+                        let outcome = self.handle_player_movement(side.clone()).await?;
+                        return Ok(outcome);
+                    }
+                },
+                CommandContext::CharacterInfo(ref mut command) => {
+                    let result  = command.execute(
+                        command_state
+                    ).await?;
+                }
+                CommandContext::GenerateMap(ref mut command) => {
+                    let result  = command.execute(
+                        command_state
+                    ).await?;
+
+                    command_intent = result.command_intent
+                },
+                CommandContext::Combat => {
+                    // TODO
+                },
+                CommandContext::Open(ref command) => {
+                    // TODO
+                },
+                CommandContext::Look(ref command) => {
+                    // TODO
+                },
+                CommandContext::Menu(ref mut command) => {
+                    // Hide additional widgets when paused
+                    command_state.ui_wrapper.ui.render_additional = false;
+
+                    let menu_result = command.execute(
+                        command_state
+                    ).await?;
+
+                    match menu_result.result.side_effect {
+                        MenuSideEffect::Nothing => {}
+                        MenuSideEffect::EngineSettingsModified(settings) => {
+                            self.update_from_settings(settings).expect("Failed to update from settings");
                         }
                     }
-                } else {
-                    Ok(Nothing)
-                }
+
+                    if let Some(ref menu_choice) = menu_result.result.menu_choice {
+                        match menu_choice {
+                            MenuChoice::PlayOrResume => {
+                                // Re-enable additional widgets now
+                                self.ui_wrapper.ui.render_additional = true;
+                                return Ok(CommandResult::for_done(Nothing));
+                            },
+                            MenuChoice::Quit => {
+                                self.stop_game();
+                                return Ok(CommandResult::for_done(ExitToMenu));
+                            },
+                            _ => {
+                                // anything else handled by the menu command
+                                return Ok(CommandResult::for_done(Nothing));
+                            }
+                        }
+                    }
+
+                    command_intent = menu_result.command_intent
+                },
+                CommandContext::GameOver(ref command) => {
+                    // TODO
+                },
+                CommandContext::Dialog(ref command) => {
+                    // TODO
+                },
+            }
+
+
+            let command_context =  self.build_command_for_action(action.clone());
+            let level = self.levels.get_level_mut();
+
+            match action {
+                PlayerAction::MovePlayer(side) => {
+                    let outcome = self.handle_player_movement(side.clone()).await?;
+                    return Ok(outcome);
+                },
+                _ => todo!()
+            }
+
+            return Ok(CommandResult::for_done(Nothing));
+        }
+        Ok(CommandResult::for_done(Nothing))
+    }
+
+    fn build_command_for_action(&self, action: PlayerAction) -> CommandContext {
+        match action {
+            PlayerAction::ShowCharacterInfo => {
+
+                // TODO Pass through bindings?
+                //  let key_bindings = &mut self.settings.key_bindings.command_specific_key_bindings.inventory_key_bindings;
+                //  let bindings = key_bindings.get_bindings();
+                //  let _input = bindings.get(&key);
+                CommandContext::CharacterInfo(
+                    CharacterInfoCommand {
+                        widget_data: None,
+                        container_widget_commands: None
+                    }
+                )
             },
             PlayerAction::DevBeginCombat => {
-                let level = self.levels.get_level_mut();
+                let level = self.levels.get_level();
 
                 let characters = &level.characters;
                 let player = characters.get_player().unwrap().clone();
                 let mut npcs = Vec::new();
                 npcs.push(characters.get_npcs().first().unwrap().clone());
                 let battle_characters = Characters::new(Some(player), npcs);
-                let _battle = Battle { characters: battle_characters , in_progress: true };
+                let _battle = Battle { characters: battle_characters, in_progress: true };
 
-                // TODO transition to combat context
-                // let mut command = CombatCommand {
-                //     level,
-                //     ui: &mut self.ui_wrapper.ui,
-                //     terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                //     battle
-                // };
-                // command.execute().await?;
-                Ok(Nothing)
+                // TODO more stuff
+                CommandContext::Combat
             },
-            PlayerAction::ShowCharacterInfo => {
-                let mut command = CharacterInfoCommand {
-                    level,
-                    ui: &mut self.ui_wrapper.ui,
-                    terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
-                    widget_data: None,
-                    container_widget_commands: None,
-                };
-                command.execute().await?;
-                
-                if let Some(key) = input {
-                    let key_bindings = &mut self.settings.key_bindings.command_specific_key_bindings.inventory_key_bindings;
-                    let bindings = key_bindings.get_bindings();
-                    let _input = bindings.get(&key);
-                    //command.handle_input(input)?;
-                }
-                Ok(Nothing)
-            }
             PlayerAction::LookAround => {
-                let key_bindings = self.settings.key_bindings.command_specific_key_bindings.look_key_bindings.clone();
-                let mut command = LookCommand {
-                    level,
-                    ui: &mut self.ui_wrapper.ui,
-                    terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
-                    bindings: key_bindings.clone()
-                };
-
-                command.execute().await?;
-                Ok(Nothing)
+                CommandContext::Look(
+                    LookCommand {
+                        bindings: self.settings.key_bindings.command_specific_key_bindings.look_key_bindings.clone(),
+                    }
+                )
             },
             PlayerAction::OpenNearby => {
-                let key_bindings = self.settings.key_bindings.command_specific_key_bindings.open_key_bindings.clone();
-                
-                let mut command = OpenCommand {
-                    level,
-                    ui: &mut self.ui_wrapper.ui,
-                    terminal_manager: &mut self.ui_wrapper.terminal_manager,
-                    terminal_event_handler: &mut self.ui_wrapper.terminal_event_handler,
-                    key_bindings: key_bindings.clone(),
-                    containers_data: CurrentContainersData::new()
-                };
-                match command.execute().await {
-                    Result::Ok(..) => {
-                        return Ok(Nothing);
-                    },
-                    Err(error_wrapper) => {
-                        return Err(error_wrapper);
+                CommandContext::Open(
+                    OpenCommand {
+                        key_bindings: self.settings.key_bindings.command_specific_key_bindings.open_key_bindings.clone(),
+                        containers_data: CurrentContainersData::new()
                     }
-                }
+                )
             },
             PlayerAction::MovePlayer(side) => {
-                let outcome = self.handle_player_movement(side.clone()).await?;
-                return Ok(outcome);
+                CommandContext::MapView(Some(side.clone()))
+            },
+            PlayerAction::Escape => {
+                let is_game_running = self.is_game_running();
+                let mut command = MenuCommand {
+                    menu: menu::build_start_menu(is_game_running)
+                };
+                CommandContext::Menu(command)
             }
         }
     }
-
 }
 
 pub fn build_game_engine<'a, B: Backend>(terminal_manager : TerminalManager<B>) -> Result<GameEngine<B>, ErrorWrapper> {
@@ -492,7 +551,8 @@ pub fn build_game_engine<'a, B: Backend>(terminal_manager : TerminalManager<B>) 
             ui_wrapper : UIWrapper { ui, terminal_manager, terminal_event_handler },
             sound_sinks: None,
             game_running: false,
-            input_handler: InputHandler::new(key_bindings)
+            input_handler: InputHandler::new(key_bindings),
+            command_context: CommandContext::MapView(None)
         }
     )
 }
@@ -509,7 +569,8 @@ pub fn build_test_game_engine<'a, B: Backend>(levels: Levels, terminal_manager :
             ui_wrapper: UIWrapper { ui, terminal_manager, terminal_event_handler },
             sound_sinks: None, 
             game_running: false,
-            input_handler: InputHandler::new(key_bindings)
+            input_handler: InputHandler::new(key_bindings),
+            command_context: CommandContext::MapView(None)
         })
 }
 

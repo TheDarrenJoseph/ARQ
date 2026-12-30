@@ -1,8 +1,10 @@
 use log::error;
+use ratatui::backend::Backend;
 use ratatui::CompletedFrame;
 use ratatui::prelude::{Color, Span, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandResult};
+use crate::engine::command::CommandState;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::error::errors::ErrorWrapper;
 use crate::map::position::{Area, Position};
@@ -10,36 +12,33 @@ use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui_util::center_area;
 use crate::view::MIN_RESOLUTION;
 
-pub struct DialogCommand<'a, B: 'static + ratatui::backend::Backend> {
-    message: String,
-    terminal_manager: &'a mut TerminalManager<B>,
-    terminal_event_handler: &'a mut TerminalEventHandler
+pub struct DialogCommand {
+    message: String
 }
 
-impl<B: ratatui::backend::Backend + Send> Command<()> for DialogCommand<'_, B> {
-    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
-        self.draw(None).expect("The dialog view should have been drawn.");
-        self.terminal_event_handler.next_key().await.expect("Should return Key input");
-        Ok(())
+impl<B: ratatui::backend::Backend + Send + 'static> Command<(), B> for DialogCommand {
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<()>, ErrorWrapper> {
+        self.draw(&mut state).expect("The dialog view should have been drawn.");
+        state.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
+        Ok(
+            CommandResult::for_continue(())
+        )
     }
 }
 
-impl<'a, B: ratatui::backend::Backend + Send> DialogCommand<'_, B> {
+impl DialogCommand {
     pub fn new(
-        message: String,
-        terminal_manager: &'a mut TerminalManager<B>,
-        terminal_event_handler: &'a mut TerminalEventHandler,
-    ) -> DialogCommand<'a, B> {
+        message: String
+    ) -> DialogCommand {
         DialogCommand {
-            message,
-            terminal_manager,
-            terminal_event_handler
+            message
         }
     }
 
-    fn draw(&mut self, _area: Option<Area>) -> Result<CompletedFrame<'_>, ErrorWrapper> {
+    fn draw<'b, B: Backend>(&mut self, state: &mut CommandState<'b, B>) -> Result<(), ErrorWrapper> {
+        let terminal_manager = &mut state.ui_wrapper.terminal_manager;
         let message = self.message.clone();
-        return Ok(self.terminal_manager.draw(|frame| {
+        terminal_manager.draw(|frame| {
 
             // First check for the minimum space and center the dialog
             let centered_area_result = center_area(MIN_RESOLUTION.to_rect(), frame.area(), MIN_RESOLUTION);
@@ -74,6 +73,8 @@ impl<'a, B: ratatui::backend::Backend + Send> DialogCommand<'_, B> {
                 error!("{}", err);
                 // TODO update views to be able to return Error
             }
-        }).expect("The dialog view should have been drawn!"));
+        }).expect("The dialog view should have been drawn!");
+
+        Ok(())
     }
 }

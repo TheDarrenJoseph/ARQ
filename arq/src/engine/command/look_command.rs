@@ -1,6 +1,6 @@
-
-
-use crate::engine::command::command::{Command, CommandPlayerAction};
+use ratatui::backend::Backend;
+use crate::engine::command::command::{Command, CommandResult};
+use crate::engine::command::CommandState;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
@@ -17,20 +17,26 @@ use crate::ui::bindings::look_bindings::{map_look_input_to_side, LookInput, Look
 use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::{UI};
 
-pub struct LookCommand<'a, B: 'static + ratatui::backend::Backend> {
-    pub level: &'a mut Level,
-    pub ui: &'a mut UI,
-    pub terminal_manager : &'a mut TerminalManager<B>,
-    pub terminal_event_handler: &'a mut TerminalEventHandler,
+pub struct LookCommand {
     pub bindings : LookKeyBindings
 }
 
-impl <B: ratatui::backend::Backend> Command<()> for LookCommand<'_, B> {
-    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
-        self.ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
-        self.re_render().unwrap();
-        
-        self.handle_input(None).await
+impl <B: ratatui::backend::Backend + 'static> Command<(), B> for LookCommand {
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<()>, ErrorWrapper> {
+        let ui = &mut  state.ui_wrapper.ui;
+
+        ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
+
+        let level = state.levels.get_level().clone();
+        state.ui_wrapper.terminal_manager.draw(|frame| {
+            ui.render(Some(level), Map(), frame);
+        })?;
+
+        self.handle_input(&mut state).await?;
+
+        return Ok(
+            CommandResult::for_done(())
+        )
     }
 }
 
@@ -66,7 +72,7 @@ fn describe_position_container(c: &Container) -> Result<String, ErrorWrapper> {
     }
 }
 
-fn describe_position(pos: Position, level : &mut Level) -> Result<String, ErrorWrapper> {
+fn describe_position(pos: Position, level : &Level) -> Result<String, ErrorWrapper> {
     let nothing_found: String = "There's nothing here.".to_string();
     if let Some(map) = &level.map {
         if let Some(room) = map.get_rooms().iter().find(|r| r.get_area().contains_position(pos)) {
@@ -105,51 +111,40 @@ fn describe_position(pos: Position, level : &mut Level) -> Result<String, ErrorW
     }
 }
 
-impl <B: ratatui::backend::Backend> LookCommand<'_, B> {
+impl LookCommand {
 
-    fn re_render(&mut self) -> Result<(), ErrorWrapper> {
-        let ui = &mut self.ui;
-        let level = self.level.clone();
-        self.terminal_manager.draw(|frame| {
+    fn re_render<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+        let ui = &mut state.ui_wrapper.ui;
+        let level = state.levels.get_level().clone();
+
+        state.ui_wrapper.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
         })?;
         Ok(())
     }
 
-    fn print(&mut self, prompt: String) -> Result<(), ErrorWrapper> {
-        self.ui.set_console_buffer(prompt);
-        return self.re_render();
-    }
-}
-
-impl <B: ratatui::backend::Backend> CommandPlayerAction<LookInput> for LookCommand<'_, B> {
-    fn can_handle_action(&self, action: PlayerAction) -> bool {
-        return match action {
-            PlayerAction::LookAround => {
-                true
-            }
-            _ => {
-                false
-            }
-        };
+    fn print<B: Backend>(&mut self, prompt: String, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+        state.ui_wrapper.ui.set_console_buffer(prompt);
+        return self.re_render(state);
     }
 
-    async fn handle_input(&mut self, _input: Option<&LookInput>) -> Result<(), ErrorWrapper> {
-        self.ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
-        self.re_render().unwrap();
+    async fn handle_input<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+        state.ui_wrapper.ui.set_console_buffer("Where do you want to look?. Arrow keys to choose. Repeat usage to choose current location.".to_string());
+        self.re_render(state).unwrap();
 
-        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
+        let key = state.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         let input  = self.bindings.get_input(key);
         let side = map_look_input_to_side(input);
-        
-        let position = self.level.find_adjacent_player_position(side);
+
+        let level = state.levels.get_level();
+        let position = level.find_adjacent_player_position(side);
         if let Some(p) = position {
             log::info!("Player looking at map position: {}, {}", &p.x, &p.y);
-            self.re_render()?;
-            let prompt =  describe_position(p, &mut self.level)?;
-            self.print(prompt)?;
+            self.re_render(state)?;
+            let prompt =  describe_position(p, state.levels.get_level())?;
+            self.print(prompt, state)?;
 
-            self.terminal_event_handler.next_key().await.expect("Should return Key input");
+            state.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         }
         Ok(())
     }

@@ -2,13 +2,15 @@
    Triggers the "Game Over" screen for when you die/escape the dungeon
 */
 use crossterm::event::KeyCode;
+use ratatui::backend::Backend;
 use crate::TurnOutcome::NewGame;
 use crate::TurnOutcome;
 use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::Style;
 use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 use crate::ErrorWrapper;
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandResult};
+use crate::engine::command::CommandState;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::TurnOutcome::{ExitToMenu, Nothing};
 use crate::map::position::Area;
@@ -20,11 +22,9 @@ use crate::widget::widgets::WidgetList;
 /*
     Presents the "Game Over" menu and the player choices for starting a new run or to quit back to the menu
  */
-pub struct GameOverChoicesCommand<'a, B: 'static + ratatui::backend::Backend> {
+pub struct GameOverChoicesCommand {
     message: String,
-    terminal_manager: &'a mut TerminalManager<B>,
-    terminal_event_handler: &'a mut TerminalEventHandler,
-    widget_list: WidgetList,
+    widget_list: WidgetList
 }
 
 
@@ -33,29 +33,29 @@ pub struct GameOverChoicesCommand<'a, B: 'static + ratatui::backend::Backend> {
 //
 // }
 
-impl<B: ratatui::backend::Backend + Send> Command<TurnOutcome> for GameOverChoicesCommand<'_, B> {
-    async fn execute(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
+impl<B: ratatui::backend::Backend + Send + 'static> Command<TurnOutcome, B> for GameOverChoicesCommand {
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
         // Select the first widget
         if self.widget_list.widgets.len() > 0 {
             self.widget_list.widgets[0].focus();
         }
 
         loop {
-            self.draw(None)?;
-            match self.handle_input().await? {
+            self.draw(None, &mut state)?;
+            match self.handle_input(&mut state).await? {
                 Nothing => { continue; }
-                outcome => { return Ok(outcome)}
+                outcome => { return Ok(
+                    CommandResult::for_done(outcome)
+                )}
             }
         }
     }
 }
 
-impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
+impl GameOverChoicesCommand {
     pub fn new(
-        message: String,
-        terminal_manager: &'a mut TerminalManager<B>,
-        terminal_event_handler: &'a mut TerminalEventHandler,
-    ) -> GameOverChoicesCommand<'a, B> {
+        message: String
+    ) -> GameOverChoicesCommand {
         let widget_list = WidgetList {
             widget_index: Some(0),
             widgets: vec![
@@ -67,18 +67,16 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
 
         GameOverChoicesCommand {
             message,
-            terminal_manager,
-            terminal_event_handler,
             widget_list
         }
     }
 
-    fn draw(&mut self, _area: Option<Area>) -> Result<(), ErrorWrapper> {
+    fn draw<B: Backend>(&mut self, _area: Option<Area>, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
         let paragraph = Paragraph::new(self.message.clone())
             .block(Block::default().borders(Borders::NONE))
             .style(Style::default()).alignment(Alignment::Center).wrap(Wrap { trim: true });
 
-        let terminal_manager = &mut self.terminal_manager;
+        let terminal_manager = &mut state.ui_wrapper.terminal_manager;
         let widgets = &self.widget_list;
 
         terminal_manager.draw(|frame| {
@@ -112,7 +110,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
         return Ok(());
     }
 
-    async fn handle_input(&mut self) -> Result<TurnOutcome, ErrorWrapper> {
+    async fn handle_input<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<TurnOutcome, ErrorWrapper> {
         let mut target_widget = None;
         match self.widget_list.widget_index {
             Some(idx) => {
@@ -121,7 +119,7 @@ impl<'a, B: ratatui::backend::Backend + Send> GameOverChoicesCommand<'_, B> {
             None => {}
         }
 
-        let key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
+        let key = state.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
         match key {
             KeyCode::Down => {
                 self.widget_list.next_widget();

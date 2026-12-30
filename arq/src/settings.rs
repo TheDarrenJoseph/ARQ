@@ -16,11 +16,13 @@ pub const SETTING_RESOLUTION : &str = "Resolution";
 
 pub const RESOURCE_SETTINGS_FILE: &str = "resources/settings.json";
 
+#[derive(Clone)]
 pub struct Setting<T> {
     pub name : String,
     pub value : T
 }
 
+#[derive(Clone)]
 pub struct Settings {
     pub bool_settings : Vec<Setting<bool>>,
     pub u32_settings : Vec<Setting<u32>>,

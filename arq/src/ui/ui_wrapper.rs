@@ -20,13 +20,13 @@ use crate::ui::ui_layout::LayoutType;
 use crate::widget::stateful::map_widget::MapWidget;
 use crate::widget::StatefulWidgetType;
 
-pub struct UIWrapper<B: 'static + ratatui::backend::Backend> {
-    pub(crate) ui : UI,
-    pub(crate) terminal_manager : TerminalManager<B>,
-    pub(crate) terminal_event_handler: TerminalEventHandler
-}
-
 const UI_USAGE_HINT: &str = "Use the arrow keys/WASD to move.\nEsc - Menu";
+
+pub struct UIWrapper<B: ratatui::backend::Backend> {
+    pub ui : UI,
+    pub terminal_manager : TerminalManager<B>,
+    pub terminal_event_handler: TerminalEventHandler
+}
 
 impl <B : Backend> UIWrapper<B> {
     // TODO refactor into a singular component shared with commands

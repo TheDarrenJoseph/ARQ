@@ -2,8 +2,9 @@ use crate::TurnOutcome;
 use crate::engine::game_engine::GameEngine;
 use crate::error::errors::{ErrorType, ErrorWrapper};
 use log::error;
+use crate::engine::command::command::CommandResult;
 
-pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<TurnOutcome, ErrorWrapper> {
+pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
     engine.ui_wrapper.ui.show_console();
 
     while engine.is_game_running() {
@@ -14,11 +15,14 @@ pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEng
         let turn_outcome = engine.player_turn().await;
         match turn_outcome {
             Ok(outcome) => {
-                match outcome {
-                    TurnOutcome::Nothing => {}
+                match outcome.result {
+                    TurnOutcome::Nothing => {
+                        return Ok(CommandResult::for_continue(TurnOutcome::Nothing));
+                    }
                     // Everything that needs to happen after every player turn
                     TurnOutcome::PlayerTurnMade => {
                         npc_turns(engine)?;
+                        return Ok(CommandResult::for_continue(TurnOutcome::PlayerTurnMade));
                     },
                     TurnOutcome::NewGame | TurnOutcome::ExitToMenu | TurnOutcome::Quit => {
                         return Ok(outcome);
@@ -43,7 +47,7 @@ pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEng
             }
         }
     }
-    Ok(TurnOutcome::Nothing)
+    Ok(CommandResult::for_done(TurnOutcome::Nothing))
 }
 
 fn npc_turns<B: ratatui::backend::Backend + Send>(_engine: &mut GameEngine<B>)  -> Result<(), ErrorWrapper> {

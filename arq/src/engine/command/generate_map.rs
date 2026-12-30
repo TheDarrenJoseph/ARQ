@@ -1,4 +1,4 @@
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandResult};
 use crate::engine::level::Levels;
 use crate::map::map_generator::MapGenerator;
 use crate::map::Map;
@@ -12,21 +12,22 @@ use log::info;
 use tokio::join;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::task::spawn_blocking;
+use crate::engine::command::CommandState;
 use crate::engine::event::ui::TerminalEventHandler;
+use crate::engine::TurnOutcome;
 
-pub struct GenerateMapCommand<'a, B: 'static + ratatui::backend::Backend> {
-    pub levels: &'a mut Levels,
-    pub ui: &'a mut UI,
-    pub terminal_manager : &'a mut TerminalManager<B>,
-    pub terminal_event_handler: &'a mut TerminalEventHandler
+pub struct GenerateMapCommand {
 }
 
-impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
+impl GenerateMapCommand {
 
-    pub async fn generate_map(&mut self) -> Result<GenerateMapResult, ErrorWrapper> {
-        let seed = self.levels.get_seed();
+    pub async fn generate_map<B: ratatui::backend::Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<CommandResult<GenerateMapResult>, ErrorWrapper> {
+
+        let levels = &mut state.levels;
+
+        let seed = levels.get_seed();
         let (progress_tx, progress_rx) = tokio::sync::mpsc::unbounded_channel::<MultiStepProgress>();
-        let map_generator =self.levels.build_map_generator(progress_tx.clone());
+        let map_generator = levels.build_map_generator(progress_tx.clone());
 
         // Step 1 - Create the map generator
         let size_x = map_generator.map.area.width;
@@ -40,7 +41,7 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
             progress: current_progress.clone()
         };
         // Step 2 -- Register the loading screen widget for Map Generation with the UI
-        let standard_widgets = self.ui.get_standard_widgets_mut();
+        let standard_widgets = state.ui_wrapper.ui.get_standard_widgets_mut();
         standard_widgets.push(
             StandardWidgetType::LoadingScreen(
                 loading_screen_widget
@@ -48,15 +49,17 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
         );
 
         return Ok(
-            GenerateMapResult {
-                progress_rx,
-                map_generator
-            }
+            CommandResult::for_continue(
+                GenerateMapResult {
+                    progress_rx,
+                    map_generator
+                }
+            )
         )
     }
 
-    pub async fn handle_progress(&mut self, mut progress_rx: UnboundedReceiver<MultiStepProgress>)  {
-        let ui = &mut self.ui;
+    pub async fn handle_progress<B: ratatui::backend::Backend>(&mut self, mut progress_rx: UnboundedReceiver<MultiStepProgress>, state: &mut CommandState<'_, B>)  {
+        let ui = &mut state.ui_wrapper.ui;
         let mut done = false;
         while !done {
             let widget =ui.get_standard_widgets_mut().iter_mut().find(|w| match w {
@@ -83,7 +86,7 @@ impl<B: ratatui::backend::Backend> GenerateMapCommand<'_, B> {
                 }
             }
 
-            let _ = self.terminal_manager.draw(|frame| {
+            let _ = state.ui_wrapper.terminal_manager.draw(|frame| {
                 ui.draw_loading_screen(frame);
             });
         }
@@ -95,38 +98,42 @@ pub struct GenerateMapResult {
     pub map_generator: MapGenerator
 }
 
-impl<B: ratatui::backend::Backend> Command<Map> for GenerateMapCommand<'_, B> {
+impl<B: ratatui::backend::Backend + 'static> Command<Map, B> for GenerateMapCommand {
 
-    async fn execute(&mut self) -> Result<Map, ErrorWrapper> {
-        let map_result_wrapper = self.generate_map().await?;
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<Map>, ErrorWrapper> {
+        let map_result_wrapper = self.generate_map(&mut state).await?;
 
-        let progress_rx = map_result_wrapper.progress_rx;
-        let mut map_generator = map_result_wrapper.map_generator;
+        let result = map_result_wrapper.result;
+
+        let progress_rx = result.progress_rx;
+        let mut map_generator = result.map_generator;
 
         let map_task_handle = spawn_blocking(|| {
             map_generator.generate();
             map_generator
         });
 
-        let progress_task = self.handle_progress(progress_rx);
+        let progress_task = self.handle_progress(progress_rx, &mut state);
 
         let done = join!(progress_task, map_task_handle);
         let done_generator = done.1.unwrap();
 
         // Update the RNG to avoid it remaining in initial state
-        self.levels.rng = done_generator.rng.clone();
+        state.levels.rng = done_generator.rng.clone();
 
         // Block for input as the loading screen asks
-        let _key = self.terminal_event_handler.next_key().await.expect("Should return Key input");
+        let _key = state.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
 
         // Remove the loading screen
-        let standard_widgets = self.ui.get_standard_widgets_mut();
+        let standard_widgets = state.ui_wrapper.ui.get_standard_widgets_mut();
         let loading_screen_widget_index =  standard_widgets.iter_mut().position(|w| match w {
             StandardWidgetType::LoadingScreen(_) => true,
             _ => false
         }).expect("Failed to find loading screen widget to remove it from the UI");
         standard_widgets.remove(loading_screen_widget_index);
 
-        return Ok(done_generator.map.clone());
+        return Ok(CommandResult::for_done(
+            done_generator.map.clone()
+        ));
     }
 }

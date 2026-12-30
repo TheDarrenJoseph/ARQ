@@ -2,7 +2,7 @@ extern crate core;
 
 use crate::engine::TurnOutcome;
 use log::info;
-use crate::engine::engine_helpers::menu::menu_command;
+use crate::engine::engine_helpers::menu::start_menu;
 use crate::engine::game_engine::build_game_engine;
 use crate::error::errors::ErrorWrapper;
 use crate::ui::ui::MenuChoice;
@@ -38,19 +38,22 @@ async fn begin() -> Result<(), ErrorWrapper> {
     while !exit_game {
         engine.init()?;
 
-        if let Some(smc) = menu_command(&mut engine).await? {
-            match smc {
+        let start_menu_result = start_menu(&mut engine).await?;
+
+        if let Some(menu_choice) = start_menu_result.result.menu_choice {
+            match menu_choice {
                 MenuChoice::PlayOrResume => {
                     loop {
                         engine.ui_wrapper.ui.render_additional = true;
                         if !engine.is_game_running() {
                             info!("Starting game..");
-                            let result = engine.start_game().await;
-                            match result {
-                                Ok(goc) => {
-                                    match goc {
+                            let command_result = engine.start_game().await;
+
+                            match command_result {
+                                Ok(turn_outcome) => {
+                                    match turn_outcome.result {
                                         TurnOutcome::Nothing => {}
-                                        TurnOutcome::PlayerTurnMade => {},
+                                        TurnOutcome::PlayerTurnMade => {}
                                         TurnOutcome::NewGame => {
                                             engine.rebuild();
                                         }
@@ -63,7 +66,7 @@ async fn begin() -> Result<(), ErrorWrapper> {
                                             break;
                                         }
                                     }
-                                },
+                                }
                                 Err(e) => {
                                     println!("Fatal error: {}", e);
                                     engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
@@ -72,22 +75,22 @@ async fn begin() -> Result<(), ErrorWrapper> {
                             }
                         }
                     }
-                },
+                }
                 MenuChoice::Quit => {
                     exit_game = true;
-                },
+                }
                 _ => {
                     // anything else handled by the menu command
                 }
             }
         }
-    }
+}
 
-    // Just in case we didn't shutdown properly and end up here..
-    engine.ui_wrapper.terminal_event_handler.shutdown().await;
+// Just in case we didn't shutdown properly and end up here..
+engine.ui_wrapper.terminal_event_handler.shutdown().await;
 
-    ratatui::restore();
-    Ok(())
+ratatui::restore();
+Ok(())
 }
 
 #[tokio::main(worker_threads = 3)]

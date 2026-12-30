@@ -52,6 +52,9 @@ impl Levels {
         self.levels.push(level);
     }
 
+    pub(crate) fn get_level(&self) -> &Level {
+        return self.levels.get(self._current_level).unwrap();
+    }
     pub(crate) fn get_level_mut(&mut self) -> &mut Level {
         return self.levels.get_mut(self._current_level).unwrap();
     }
@@ -133,7 +136,7 @@ impl Levels {
 }
 
 impl Level {
-    pub(crate) fn find_adjacent_player_position(&mut self, side: Option<Side>) -> Option<Position> {
+    pub(crate) fn find_adjacent_player_position(&self, side: Option<Side>) -> Option<Position> {
         return if let Some(s) = side {
             match s {
                 Side::TOP | Side::BOTTOM | Side::LEFT | Side::RIGHT => {
@@ -141,16 +144,16 @@ impl Level {
                 }
             }
         } else {
-            Some(self.characters.get_player_mut().unwrap().get_global_position().clone())
+            Some(self.characters.get_player().unwrap().get_global_position().clone())
         }
     }
 
-    pub(crate) fn get_player_position(&mut self) -> Option<Position> {
-        Some(self.characters.get_player_mut().unwrap().get_global_position().clone())
+    pub(crate) fn get_player_position(&self) -> Option<Position> {
+        Some(self.characters.get_player().unwrap().get_global_position().clone())
     }
 
-    pub fn find_player_side_position(&mut self, side: Side) -> Option<Position> {
-        let position = self.characters.get_player_mut().unwrap().get_global_position().clone();
+    pub fn find_player_side_position(&self, side: Side) -> Option<Position> {
+        let position = self.characters.get_player().unwrap().get_global_position().clone();
         let mut side_position = None;
         match side {
             Side::TOP => {

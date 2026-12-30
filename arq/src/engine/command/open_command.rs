@@ -1,4 +1,4 @@
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandResult};
 use crate::engine::command::util::CurrentContainersData;
 use crate::engine::container_util;
 use crate::engine::container_util::move_items;
@@ -37,14 +37,12 @@ use crate::widget::stateful::container_widget::{
 use crate::widget::{StandardWidgetType, StatefulWidgetType};
 use log::{debug, error, info};
 use crossterm::event::KeyCode;
+use ratatui::backend::Backend;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use crate::engine::command::CommandState;
 
-pub struct OpenCommand<'a, B: 'static + ratatui::backend::Backend> {
-    pub level: &'a mut Level,
-    pub ui: &'a mut UI,
-    pub terminal_manager: &'a mut TerminalManager<B>,
-    pub terminal_event_handler: &'a mut TerminalEventHandler,
+pub struct OpenCommand {
     pub key_bindings: OpenKeyBindings,
     pub containers_data: CurrentContainersData,
 }
@@ -88,24 +86,41 @@ fn world_container_default_usage_commands() -> Vec<UsageCommand> {
     ]
 }
 
-impl<B: ratatui::backend::Backend> Command<()> for OpenCommand<'_, B> {
-    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
+impl<B: ratatui::backend::Backend + 'static> Command<(), B> for OpenCommand {
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<()>, ErrorWrapper> {
         // Use the existing map UI and update the console prompt to ask what to open
         let input_result = self.prompt(
-            "What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string()
+            "What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string(),
+            &mut state
         ).await?;
 
         if let Some(input) = input_result {
             let side = map_open_input_to_side(input);
             if side.is_some() {
-                if let Some(p) = self.level.find_adjacent_player_position(side) {
-                    return self.open_container_at_pos(p).await;
+                let level = state.levels.get_level();
+                if let Some(p) = level.find_adjacent_player_position(side) {
+                    return Ok(
+                        CommandResult::for_done(
+                            self.open_container_at_pos(
+                                p,
+                                &mut state
+                            ).await?
+                        )
+                    );
                 }
             } else {
+                let level = state.levels.get_level();
                 // Current position
-                let player_pos = self.level.get_player_position();
+                let player_pos = level.get_player_position();
                 if let Some(p) = player_pos {
-                    return self.open_container_at_pos(p).await;
+                    return Ok(
+                        CommandResult::for_done(
+                            self.open_container_at_pos(
+                                p,
+                                &mut state
+                            ).await?
+                        )
+                    );
                 }
             }
         }
@@ -114,31 +129,29 @@ impl<B: ratatui::backend::Backend> Command<()> for OpenCommand<'_, B> {
     }
 }
 
-impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
-    fn re_render(&mut self) -> Result<(), ErrorWrapper> {
-        let ui = &mut self.ui;
-        let level = self.level.clone();
-        let _ = self.terminal_manager.draw(|frame| {
+impl OpenCommand {
+    fn re_render<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+        let ui = &mut state.ui_wrapper.ui;
+        let level = state.levels.get_level().clone();
+        let _ = state.ui_wrapper.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
         });
         Ok(())
     }
 
-    async fn prompt(&mut self, prompt_text: String) -> Result<Option<OpenInput>, ErrorWrapper> {
-        self.ui.set_console_buffer(prompt_text);
-        self.re_render()?;
+    async fn prompt<B: Backend>(&mut self, prompt_text: String, state: &mut CommandState<'_, B>) -> Result<Option<OpenInput>, ErrorWrapper> {
+        state.ui_wrapper.ui.set_console_buffer(prompt_text);
+        self.re_render(state)?;
 
-        let key = self
-            .terminal_event_handler
-            .next_key()
+        let key = state.ui_wrapper.terminal_event_handler.next_key()
             .await
             .expect("Should return Key input");
 
         Ok(self.key_bindings.get_input(key).cloned())
     }
 
-    fn find_container(&mut self, position: Position) -> Option<Container> {
-        if let Some(map) = &mut self.level.map {
+    fn find_container<B: Backend>(&mut self, position: Position, state: &mut CommandState<'_, B>) -> Option<Container> {
+        if let Some(map) = &mut state.levels.get_level_mut().map {
             if let Some(c) = map.containers.get(&position) {
                 let item_count = c.get_top_level_count();
                 if item_count > 0 {
@@ -161,8 +174,8 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
     }
 
     // Updates the UI usage line widget to reflect an opened container
-    fn update_usage_line(&mut self) {
-        for widget in self.ui.get_standard_widgets_mut().iter_mut() {
+    fn update_usage_line<B: Backend>(&mut self, state: &mut CommandState<'_, B>) {
+        for widget in state.ui_wrapper.ui.get_standard_widgets_mut().iter_mut() {
             match widget {
                 StandardWidgetType::UsageLine(usage_line_widget) => {
                     usage_line_widget.commands = world_container_default_usage_commands();
@@ -172,8 +185,8 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
         }
     }
 
-    fn reset_usage_line(&mut self) {
-        for widget in self.ui.get_standard_widgets_mut().iter_mut() {
+    fn reset_usage_line<B: Backend>(&mut self, state: &mut CommandState<'_, B>) {
+        for widget in state.ui_wrapper.ui.get_standard_widgets_mut().iter_mut() {
             match widget {
                 StandardWidgetType::UsageLine(usage_line_widget) => {
                     usage_line_widget.reset_commands();
@@ -187,11 +200,11 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
     // The initial event handling state (which tracks the containers being opened, and their widget data)
     // The initial container widget is sent to the UI
     // UI console and command hints are updated
-    async fn open_container_bootstrapping(&mut self, c: &Container) -> OpenCommandChannels {
-        self.ui.set_console_buffer(UI_USAGE_HINT.to_string());
+    async fn open_container_bootstrapping<B: Backend>(&mut self, c: &Container, state: &mut CommandState<'_, B>) -> OpenCommandChannels {
+        state.ui_wrapper.ui.set_console_buffer(UI_USAGE_HINT.to_string());
 
-        let frame_size = self.terminal_manager.terminal.get_frame().area();
-        let mut ui_layout = self.ui.ui_layout.clone().unwrap();
+        let frame_size = state.ui_wrapper.terminal_manager.terminal.get_frame().area();
+        let mut ui_layout = state.ui_wrapper.ui.ui_layout.clone().unwrap();
         let ui_areas = ui_layout.get_or_build_areas(frame_size, LayoutType::StandardSplit);
 
         // This is a special channel designed to allow widget data to send events back to this command
@@ -218,14 +231,12 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
 
         self.containers_data
             .add_container_data(container_id, widget_data.clone());
-        self.update_usage_line();
-
-        let ui = &mut self.ui;
+        self.update_usage_line(state);
 
         // Add the container widget to the UI
         let container_widget =
             ContainerWidget::new(self.containers_data.current_container_id.unwrap());
-        ui.add_stateful_widget(StatefulWidgetType::Container(container_widget));
+        state.ui_wrapper.ui.add_stateful_widget(StatefulWidgetType::Container(container_widget));
 
         OpenCommandChannels {
             container_event_receiver,
@@ -233,14 +244,14 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
         }
     }
 
-    async fn open_container_at_pos(&mut self, position: Position) -> Result<(), ErrorWrapper> {
-        self.re_render()?;
+    async fn open_container_at_pos<B: Backend>(&mut self, position: Position, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+        self.re_render(state)?;
 
-        let to_open: Option<Container> = self.find_container(position);
+        let to_open: Option<Container> = self.find_container(position, state);
         if let Some(c) = to_open {
             // Once we have a container, we can open it
             // (start rendering the required container widgets for interacting with it)
-            self.ui.clear_console_buffer();
+            state.ui_wrapper.ui.clear_console_buffer();
             // self.re_render()?;
             log::info!(
                 "Player opening container of type {:?} and length: {} at map position: [{}, {}]",
@@ -249,18 +260,19 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
                 &position.x,
                 &position.y
             );
-            return self.open_container(position.clone(), &c).await;
+            return self.open_container(position.clone(), &c, state).await;
         } else {
-            let _ = self.prompt("There's nothing to open there".to_string());
+            let _ = self.prompt("There's nothing to open there".to_string(), state);
             return ErrorWrapper::internal_result(NOTHING_ERROR.to_string());
         }
     }
 
     // Opens the container specified by the position and container args
-    async fn open_container(
+    async fn open_container<B: Backend>(
         &mut self,
         position: Position,
         container: &Container,
+        state: &mut CommandState<'_, B>
     ) -> Result<(), ErrorWrapper> {
         log::info!(
             "Player opening container: {} at position: {:?}",
@@ -268,12 +280,12 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
             position
         );
 
-        let channels = self.open_container_bootstrapping(container).await;
+        let channels = self.open_container_bootstrapping(container, state).await;
         let mut container_event_receiver = channels.container_event_receiver;
         let child_container_sender = channels.child_container_sender;
 
-        let terminal_manager = &mut self.terminal_manager;
-        let ui = &mut self.ui;
+        let terminal_manager = &mut state.ui_wrapper.terminal_manager;
+        let ui = &mut state.ui_wrapper.ui;
 
         let mut running = true;
         while running {
@@ -301,7 +313,7 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
             // Whenever there's a UI event, ask the widget data to handle it
             debug!("[open_command] Waiting for a UI event");
 
-            if let Some(e) = self.terminal_event_handler.receiver.recv().await {
+            if let Some(e) = state.ui_wrapper.terminal_event_handler.receiver.recv().await {
                 // If we have a container choice data set, it takes priority
                 // Handle any events specific to choosing a container
                 let choice_event = e.clone();
@@ -327,10 +339,10 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
                     running = handle_container_event(
                         terminal_manager,
                         ui,
-                        self.level,
+                        state.levels.get_level_mut(),
                         position.clone(),
                         event,
-                        &mut self.terminal_event_handler,
+                        &mut state.ui_wrapper.terminal_event_handler,
                         &mut self.containers_data,
                         child_container_sender.clone(),
                     )
@@ -342,7 +354,7 @@ impl<B: ratatui::backend::Backend> OpenCommand<'_, B> {
             }
         }
 
-        self.reset_usage_line();
+        self.reset_usage_line(state);
         Ok(())
     }
 }

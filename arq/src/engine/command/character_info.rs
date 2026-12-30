@@ -1,7 +1,8 @@
+use std::os::linux::raw::stat;
 use crossterm::event::KeyCode;
 use crate::engine::event::event::UIEventHandler;
 use crate::widget::stateful::container_choice_widget::build_container_choice_widget_data;
-use crate::engine::command::command::Command;
+use crate::engine::command::command::{Command, CommandIntent, CommandResult};
 use crate::engine::command::open_command::OpenCommandChannels;
 use crate::engine::command::util::CurrentContainersData;
 use crate::engine::container_util;
@@ -29,9 +30,12 @@ use crate::widget::stateful::container_choice_widget::{ContainerChoice, Containe
 use crate::widget::stateful::container_widget::{ContainerWidget, ContainerWidgetData};
 use crate::widget::{StandardWidgetType, StatefulWidgetType};
 use log::{debug, error, info};
+use ratatui::backend::Backend;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use crate::character::equipment::Equipment;
+use crate::engine::command::command::CommandIntent::Done;
+use crate::engine::command::CommandState;
 use crate::widget::stateful::equipment_widget::EquipmentWidgetData;
 
 const UI_USAGE_HINT: &str = "Up/Down - Move, Enter/q - Toggle/clear selection\nTab - Change tab, Esc - Exit";
@@ -39,28 +43,24 @@ const UI_USAGE_HINT: &str = "Up/Down - Move, Enter/q - Toggle/clear selection\nT
 /*
     This command is responsible for opening and managing the Inventory/Equipment/Character Sheet "Character Info" display
  */
-pub struct CharacterInfoCommand<'a, B: 'static + ratatui::backend::Backend> {
-    pub level: &'a mut Level,
-    pub ui: &'a mut UI,
-    pub terminal_manager : &'a mut TerminalManager<B>,
-    pub terminal_event_handler: &'a mut TerminalEventHandler,
+pub struct CharacterInfoCommand {
     pub widget_data: Option<CharacterInfoWidgetData>,
     // The commands available for the underlying container widgets
     pub container_widget_commands: Option<Vec<UsageCommand>>
 }
 
-impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> {
-    async fn execute(&mut self) -> Result<(), ErrorWrapper> {
+impl <B: ratatui::backend::Backend + 'static> Command<(), B> for CharacterInfoCommand {
+    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<()>, ErrorWrapper> {
         log::info!("Player opening Character Info Screen.");
 
         // Build the CharacterInfoWidgetData and return the required event channels for communicating
-        let channels = self.bootstrap().await;
+        let channels = self.bootstrap(&mut state).await;
 
         let mut container_event_receiver = channels.container_event_receiver;
         let child_container_sender = channels.child_container_sender;
 
-        let terminal_manager = &mut self.terminal_manager;
-        let ui = &mut self.ui;
+        let terminal_manager = &mut state.ui_wrapper.terminal_manager;
+        let ui = &mut state.ui_wrapper.ui;
 
         ui.set_console_buffer(UI_USAGE_HINT.to_string());
 
@@ -74,7 +74,7 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
 
                 // Whenever there's a UI event, ask the widget data to handle it
                 debug!("Waiting for a Character Info UI event");
-                if let Some(e) = self.terminal_event_handler.receiver.recv().await {
+                if let Some(e) = state.ui_wrapper.terminal_event_handler.receiver.recv().await {
 
                     // If we have a container choice data set, it takes priority
                     // Handle any events specific to choosing a container
@@ -93,7 +93,7 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
                 }
 
                 if let Some(widget_data) = &mut self.widget_data {
-                    let player_position = self.level.get_player_mut().unwrap().get_global_position();
+                    let player_position = state.levels.get_level_mut().get_player_mut().unwrap().get_global_position();
 
                     // If the widget data has sent us an event, handle that
                     match container_event_receiver.try_recv() {
@@ -102,10 +102,10 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
                             running = handle_container_event(
                                 terminal_manager,
                                 ui,
-                                self.level,
+                                state.levels.get_level_mut(),
                                 player_position.clone(),
                                 event,
-                                &mut self.terminal_event_handler,
+                                &mut state.ui_wrapper.terminal_event_handler,
                                 &mut widget_data.tab_choice,
                                 &mut widget_data.current_containers_data,
                                 child_container_sender.clone()
@@ -119,7 +119,12 @@ impl <B: ratatui::backend::Backend> Command<()> for CharacterInfoCommand<'_, B> 
 
             }
         }
-        return Ok(())
+        return Ok(
+            CommandResult {
+                result: (),
+                command_intent: Done,
+            }
+        )
     }
 }
 
@@ -447,19 +452,21 @@ async fn handle_container_event<'a, B: ratatui::backend::Backend>(
     true
 }
 
-impl<B: ratatui::backend::Backend> CharacterInfoCommand<'_, B> {
+impl CharacterInfoCommand {
 
-    async fn bootstrap(&mut self) -> OpenCommandChannels {
-        let ui = &mut self.ui;
-        let character_equipment = &self.level.get_player_mut().unwrap().get_equipment().clone();
-        let player_character = self.level.get_player_mut().unwrap().clone();
+    async fn bootstrap<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> OpenCommandChannels {
+        let ui = &mut state.ui_wrapper.ui;
+
+        let level = state.levels.get_level_mut();
+        let character_equipment =level.get_player_mut().unwrap().get_equipment().clone();
+        let player_character = level.get_player_mut().unwrap().clone();
 
         ui.set_console_buffer(UI_USAGE_HINT.to_string());
 
         // This is a special channel designed to allow widget data to send events back to this command
         // So that we can properly perform actions like closing the container display, opening a child container or taking items
         let (container_event_sender, container_event_receiver) = mpsc::unbounded_channel();
-        let inventory_container = self.level.get_player_mut().unwrap().get_inventory_mut();
+        let inventory_container = level.get_player_mut().unwrap().get_inventory_mut();
         let ui_areas = ui.ui_layout.as_mut().expect("Failed to get UI Layout").get_ui_areas(LayoutType::StandardSplit);
 
         if self.widget_data.is_none() {
@@ -501,7 +508,7 @@ impl<B: ratatui::backend::Backend> CharacterInfoCommand<'_, B> {
         let child_container_sender = container_event_sender.clone();
 
         // Updates the UI usage line widget to reflect an opened inventory container
-        self.update_usage_line();
+        self.update_usage_line(state);
 
         OpenCommandChannels {
             container_event_receiver,
@@ -510,9 +517,9 @@ impl<B: ratatui::backend::Backend> CharacterInfoCommand<'_, B> {
     }
 
     // Updates the UI usage line widget to reflect an opened container
-    fn update_usage_line(&mut self) {
+    fn update_usage_line<B: Backend>(&mut self, state: &mut CommandState<'_, B>) {
         let container_usage_commands = self.container_widget_commands.clone().unwrap();
-        for widget in self.ui.get_standard_widgets_mut().iter_mut() {
+        for widget in state.ui_wrapper.ui.get_standard_widgets_mut().iter_mut() {
             match widget {
                 StandardWidgetType::UsageLine(usage_line_widget) => {
                     usage_line_widget.commands = container_usage_commands.clone();
@@ -522,8 +529,8 @@ impl<B: ratatui::backend::Backend> CharacterInfoCommand<'_, B> {
         }
     }
 
-    fn reset_usage_line(&mut self) {
-        for widget in self.ui.get_standard_widgets_mut().iter_mut() {
+    fn reset_usage_line<B: Backend>(&mut self, state: &mut CommandState<'_, B>) {
+        for widget in state.ui_wrapper.ui.get_standard_widgets_mut().iter_mut() {
             match widget {
                 StandardWidgetType::UsageLine(usage_line_widget) => {
                     usage_line_widget.reset_commands();

@@ -78,6 +78,7 @@ pub fn get_resolution_dropdown_options() -> Vec<DropdownOption<Resolution>> {
     ]
 }
 
+#[derive(Clone)]
 pub struct DropdownSetting<T> {
     pub(crate) options : Vec<T>,
     pub(crate) chosen_option : T

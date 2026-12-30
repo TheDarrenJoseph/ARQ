@@ -1,3 +1,6 @@
+use ratatui::backend::Backend;
+use crate::engine::command::command::CommandIntent::{Continue, Done};
+use crate::engine::command::CommandState;
 use crate::error::errors::ErrorWrapper;
 use crate::ui::bindings::action_bindings::PlayerAction;
 
@@ -7,16 +10,33 @@ use crate::ui::bindings::action_bindings::PlayerAction;
  This can range from simple operations ran on their own to "view" style commands
  that take control of I/O and UI rendering for their lifespan
  */
-pub trait Command<T> {
-    async fn execute(&mut self) -> Result<T, ErrorWrapper>;
+pub trait Command<T, B: 'static + Backend> {
+    async fn execute(&mut self, state: CommandState<'_, B>) -> Result<CommandResult<T>, ErrorWrapper>;
 }
 
-/*
-Some commands take Actions on behalf of the Player, and handle input as part of these
-Such as looking around, moving, and opening things
- */
-pub trait CommandPlayerAction<Input> {
-    fn can_handle_action(&self, action: PlayerAction) -> bool;
+pub enum CommandIntent {
+    Continue,
+    Done
+    
+}
 
-    async fn handle_input(&mut self, input: Option<&Input>) -> Result<(), ErrorWrapper>;
+pub struct CommandResult<T> {
+    pub result: T,
+    pub command_intent: CommandIntent
+}
+
+impl<T> CommandResult<T> {
+    pub fn for_continue(result: T) -> Self {
+        CommandResult {
+            result: result,
+            command_intent: Continue
+        }
+    }
+
+    pub fn for_done(result: T) -> Self {
+        CommandResult {
+            result: result,
+            command_intent: Done
+        }
+    }
 }
