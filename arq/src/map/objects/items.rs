@@ -4,7 +4,10 @@ use crate::character::equipment::EquipmentSlot;
 use crate::map::objects::weapon_builder::BladedWeaponType;
 use crate::map::tile::{Colour, Symbol};
 
-const DEFAULT_SYMBOL: Symbol = Symbol { character: 'X',  colour: Colour::White};
+const DEFAULT_SYMBOL: Symbol = Symbol {
+    character: 'X',
+    colour: Colour::White,
+};
 
 #[derive(Clone, PartialEq, Debug, Eq)]
 pub enum ItemType {
@@ -13,12 +16,12 @@ pub enum ItemType {
     WEAPON(Weapon),
     HEADGEAR,
     TORSO,
-    LEGS
+    LEGS,
 }
 
 #[derive(Clone, PartialEq, Debug, Eq)]
 pub struct Weapon {
-    pub damage : i32,
+    pub damage: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,26 +36,25 @@ pub enum MaterialType {
     STEEL,
     SILVER,
     GOLD,
-    UNKNOWN
+    UNKNOWN,
 }
 
 impl MaterialType {
     pub fn name(&self) -> String {
         return match self {
-            MaterialType::CLOTH => { String::from("Cloth") }
-            MaterialType::LEATHER => { String::from("Leather") }
-            MaterialType::WOOD => { String::from("Wood") }
-            MaterialType::STONE => { String::from("Stone") }
-            MaterialType::BRONZE => { String::from("Bronze") }
-            MaterialType::TIN => { String::from("Tin") }
-            MaterialType::IRON => { String::from("Iron") }
-            MaterialType::STEEL => { String::from("Steel") }
-            MaterialType::SILVER => { String::from("Silver") }
-            MaterialType::GOLD => { String::from("Gold") }
-            MaterialType::UNKNOWN => { String::from("Unknown")}
-        }
+            MaterialType::CLOTH => String::from("Cloth"),
+            MaterialType::LEATHER => String::from("Leather"),
+            MaterialType::WOOD => String::from("Wood"),
+            MaterialType::STONE => String::from("Stone"),
+            MaterialType::BRONZE => String::from("Bronze"),
+            MaterialType::TIN => String::from("Tin"),
+            MaterialType::IRON => String::from("Iron"),
+            MaterialType::STEEL => String::from("Steel"),
+            MaterialType::SILVER => String::from("Silver"),
+            MaterialType::GOLD => String::from("Gold"),
+            MaterialType::UNKNOWN => String::from("Unknown"),
+        };
     }
-
 
     /* Simplified Density in grams per cm^3 (Centimeter cubed)
      * Methodology for calculating these using kg/m3 values e.g
@@ -62,22 +64,21 @@ impl MaterialType {
      */
     pub fn density_grams_cm3(&self) -> i32 {
         return match self {
-            MaterialType::CLOTH => { 2 }
-            MaterialType::LEATHER => { 2 }
-            MaterialType::WOOD => { 1 }
+            MaterialType::CLOTH => 2,
+            MaterialType::LEATHER => 2,
+            MaterialType::WOOD => 1,
             MaterialType::STONE => {
                 3 // Based on Basalt 2.9 g/cm3
             }
-            MaterialType::BRONZE => { 9 }
-            MaterialType::TIN => { 7 }
-            MaterialType::IRON => { 8 }
-            MaterialType::STEEL => { 8 }
-            MaterialType::SILVER => { 10 }
-            MaterialType::GOLD => { 19 }
-            MaterialType::UNKNOWN => { 1 }
-        }
+            MaterialType::BRONZE => 9,
+            MaterialType::TIN => 7,
+            MaterialType::IRON => 8,
+            MaterialType::STEEL => 8,
+            MaterialType::SILVER => 10,
+            MaterialType::GOLD => 19,
+            MaterialType::UNKNOWN => 1,
+        };
     }
-
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,24 +86,24 @@ pub enum ItemForm {
     COIN,
     BAR,
     BLADED(BladedWeaponType),
-    OTHER(String)
+    OTHER(String),
 }
 
 impl ItemForm {
     pub fn name(self) -> String {
         return match self {
-            ItemForm::COIN => { String::from("Coin") }
-            ItemForm::BAR => { String::from("Bar") }
-            ItemForm::BLADED(_sword_type) => { String::from("Sword") }
-            ItemForm::OTHER(description) => { description }
-        }
+            ItemForm::COIN => String::from("Coin"),
+            ItemForm::BAR => String::from("Bar"),
+            ItemForm::BLADED(_sword_type) => String::from("Sword"),
+            ItemForm::OTHER(description) => description,
+        };
     }
 }
 
 pub struct Dimensions {
     pub(crate) height: f32,
     pub(crate) width: f32,
-    pub(crate) length: f32
+    pub(crate) length: f32,
 }
 
 impl Dimensions {
@@ -111,19 +112,18 @@ impl Dimensions {
     }
 }
 
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item {
-    id : Uuid,
+    id: Uuid,
     item_type: ItemType,
     item_form: ItemForm,
     pub material_type: MaterialType,
     // Future TODO add Dimensions once we have standardised item building
-    name : String,
-    pub symbol : Symbol,
-    pub weight : f32, // weight in Kilograms
-    pub value : i32,
-    equipment_slot: Option<EquipmentSlot>
+    name: String,
+    pub symbol: Symbol,
+    pub weight: f32, // weight in Kilograms
+    pub value: i32,
+    equipment_slot: Option<EquipmentSlot>,
 }
 
 impl Item {
@@ -147,9 +147,13 @@ impl Item {
     pub fn get_form(&self) -> &ItemForm {
         &self.item_form
     }
-    
+
     pub fn get_default_name(&self) -> String {
-        format!("{} {}", self.material_type.clone().name(), self.item_form.clone().name())
+        format!(
+            "{} {}",
+            self.material_type.clone().name(),
+            self.item_form.clone().name()
+        )
     }
 
     pub fn set_name(&mut self, name: String) {
@@ -165,7 +169,9 @@ impl Item {
     pub fn is_container(&self) -> bool {
         self.item_type == ItemType::CONTAINER
     }
-    pub fn is_equipped(&self) -> bool { self.equipment_slot.is_some() }
+    pub fn is_equipped(&self) -> bool {
+        self.equipment_slot.is_some()
+    }
     pub fn id_equals(&self, other: &Item) -> bool {
         // Use string for easy debugging
         let self_id = self.id.to_string();
@@ -174,7 +180,7 @@ impl Item {
     }
 
     pub fn set_equipment_slot(&mut self, slot: Option<EquipmentSlot>) {
-      self.equipment_slot = slot
+        self.equipment_slot = slot
     }
 
     pub fn get_equipment_slot(&self) -> Option<EquipmentSlot> {
@@ -188,41 +194,113 @@ impl Item {
 
 impl Item {
     /*
-        Builds a true item of the type ItemType::ITEM additional defaults e.g:
-         UNKNOWN material type
-     */
-    pub fn with_defaults(name: String, weight : f32, value : i32) -> Item {
-        Item {id: Uuid::new_v4(), item_type: ItemType::ITEM, item_form: ItemForm::OTHER(name.clone()), material_type: MaterialType::UNKNOWN, name, symbol: DEFAULT_SYMBOL, weight, value, equipment_slot: None }
+       Builds a true item of the type ItemType::ITEM additional defaults e.g:
+        UNKNOWN material type
+    */
+    pub fn with_defaults(name: String, weight: f32, value: i32) -> Item {
+        Item {
+            id: Uuid::new_v4(),
+            item_type: ItemType::ITEM,
+            item_form: ItemForm::OTHER(name.clone()),
+            material_type: MaterialType::UNKNOWN,
+            name,
+            symbol: DEFAULT_SYMBOL,
+            weight,
+            value,
+            equipment_slot: None,
+        }
     }
 
     /*
-        Builds a true item of the type ItemType::ITEM
-     */
-    pub fn new(id: Uuid, name: String, material_type: MaterialType, symbol: char, weight : f32, value : i32) -> Item {
-        Item {id, item_type: ItemType::ITEM, item_form: ItemForm::OTHER(name.clone()), material_type, name, symbol: Symbol::new(symbol, Colour::White), weight, value, equipment_slot: None }
+       Builds a true item of the type ItemType::ITEM
+    */
+    pub fn new(
+        id: Uuid,
+        name: String,
+        material_type: MaterialType,
+        symbol: char,
+        weight: f32,
+        value: i32,
+    ) -> Item {
+        Item {
+            id,
+            item_type: ItemType::ITEM,
+            item_form: ItemForm::OTHER(name.clone()),
+            material_type,
+            name,
+            symbol: Symbol::new(symbol, Colour::White),
+            weight,
+            value,
+            equipment_slot: None,
+        }
     }
 
-    pub fn new_with_form(id: Uuid, name: String, material_type: MaterialType, item_form: ItemForm, symbol: char, weight : f32, value : i32) -> Item {
-        Item {id, item_type: ItemType::ITEM, item_form, material_type, name, symbol: Symbol::new(symbol, Colour::White), weight, value, equipment_slot: None }
+    pub fn new_with_form(
+        id: Uuid,
+        name: String,
+        material_type: MaterialType,
+        item_form: ItemForm,
+        symbol: char,
+        weight: f32,
+        value: i32,
+    ) -> Item {
+        Item {
+            id,
+            item_type: ItemType::ITEM,
+            item_form,
+            material_type,
+            name,
+            symbol: Symbol::new(symbol, Colour::White),
+            weight,
+            value,
+            equipment_slot: None,
+        }
     }
 
     /*
-      Builds an Item with the type of ItemType::CONTAINER,
-     */
-    pub fn container_item(id: Uuid, name: String, symbol: char, weight : f32, value : i32) -> Item {
-        Item {id, item_type: ItemType::CONTAINER, item_form: ItemForm::OTHER(name.clone()), material_type: MaterialType::UNKNOWN, name, symbol: Symbol::new(symbol, Colour::White), weight, value, equipment_slot: None }
+     Builds an Item with the type of ItemType::CONTAINER,
+    */
+    pub fn container_item(id: Uuid, name: String, symbol: char, weight: f32, value: i32) -> Item {
+        Item {
+            id,
+            item_type: ItemType::CONTAINER,
+            item_form: ItemForm::OTHER(name.clone()),
+            material_type: MaterialType::UNKNOWN,
+            name,
+            symbol: Symbol::new(symbol, Colour::White),
+            weight,
+            value,
+            equipment_slot: None,
+        }
     }
 
     /*
     TODO Use WeaponBuilder instead
       Builds an Item with the type of ItemType::WEAPON,
      */
-    pub fn weapon(id: Uuid, name: String, item_form: ItemForm, material_type: MaterialType, symbol: char, weight : f32, value : i32, weapon: Weapon) -> Item {
-        Item {id, item_type: ItemType::WEAPON(weapon), item_form, material_type, name, symbol: Symbol::new(symbol, Colour::White), weight, value, equipment_slot: None }
+    pub fn weapon(
+        id: Uuid,
+        name: String,
+        item_form: ItemForm,
+        material_type: MaterialType,
+        symbol: char,
+        weight: f32,
+        value: i32,
+        weapon: Weapon,
+    ) -> Item {
+        Item {
+            id,
+            item_type: ItemType::WEAPON(weapon),
+            item_form,
+            material_type,
+            name,
+            symbol: Symbol::new(symbol, Colour::White),
+            weight,
+            value,
+            equipment_slot: None,
+        }
     }
-
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -235,7 +313,14 @@ mod tests {
     #[test]
     fn test_build_item() {
         let id = Uuid::new_v4();
-        let item = Item::new(id, "Test Item".to_owned(), MaterialType::UNKNOWN, 'X', 1.0, 1);
+        let item = Item::new(
+            id,
+            "Test Item".to_owned(),
+            MaterialType::UNKNOWN,
+            'X',
+            1.0,
+            1,
+        );
         assert_eq!(id, item.get_id());
         assert_eq!(items::ItemType::ITEM, item.item_type);
         assert_eq!("Test Item", item.name);

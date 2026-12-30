@@ -1,26 +1,23 @@
-
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 
 pub struct MappedOption<T> {
-    pub mapped : T,
-    pub name : String,
-    pub size : i8
+    pub mapped: T,
+    pub name: String,
+    pub size: i8,
 }
 
 // Selection state for a series of text / Column options
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct OptionListSelection<T> {
     pub options: Vec<MappedOption<T>>,
-    pub index: u16
+    pub index: u16,
 }
 
 impl<T> OptionListSelection<T> {
     pub fn new() -> OptionListSelection<T> {
         OptionListSelection {
             options: vec![],
-            index: 0
+            index: 0,
         }
     }
 

@@ -4,52 +4,75 @@ use log::info;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 
 use crate::map::position::{Area, Position};
-use crate::ui::ui_areas::{BorderedArea, UIArea, UIAreas, UI_AREA_NAME_CONSOLE, UI_AREA_NAME_MAIN, UI_AREA_NAME_MINIMAP};
+use crate::ui::ui_areas::{
+    BorderedArea, UI_AREA_NAME_CONSOLE, UI_AREA_NAME_MAIN, UI_AREA_NAME_MINIMAP, UIArea, UIAreas,
+};
 use crate::ui::ui_layout::LayoutType;
-use crate::ui::ui_layout::LayoutType::{CombatView, SingleMainWindow, SingleMainWindowCentered, StandardSplit};
+use crate::ui::ui_layout::LayoutType::{
+    CombatView, SingleMainWindow, SingleMainWindowCentered, StandardSplit,
+};
 use crate::ui::ui_util::center_area;
 use crate::view::MIN_RESOLUTION;
 
 #[derive(Clone)]
 pub struct UIAreasBuilder {
     frame_size: Area,
-    pub(crate) layout_type: LayoutType
+    pub(crate) layout_type: LayoutType,
 }
 
 /*
-    Tries to build a single centered Rect based on 80x24 minimum frame size
-    If the view is smaller than this, the view will be split as per usual for smaller sizes
- */
-fn build_single_main_window_centered_areas(total_area: Area) -> HashMap::<String, UIArea> {
+   Tries to build a single centered Rect based on 80x24 minimum frame size
+   If the view is smaller than this, the view will be split as per usual for smaller sizes
+*/
+fn build_single_main_window_centered_areas(total_area: Area) -> HashMap<String, UIArea> {
     let mut areas = HashMap::<String, UIArea>::new();
     let target = Rect::new(0, 0, MIN_RESOLUTION.width, MIN_RESOLUTION.height);
     let area = center_area(target, total_area.to_rect(), MIN_RESOLUTION).unwrap();
-    areas.insert(UI_AREA_NAME_MAIN.to_string(), UIArea { name: UI_AREA_NAME_MAIN.to_string(), area });
+    areas.insert(
+        UI_AREA_NAME_MAIN.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_MAIN.to_string(),
+            area,
+        },
+    );
     areas
 }
 
-pub(crate) fn build_single_main_window_areas(total_area: Area) -> HashMap::<String, UIArea>   {
+pub(crate) fn build_single_main_window_areas(total_area: Area) -> HashMap<String, UIArea> {
     let mut areas = HashMap::<String, UIArea>::new();
-    areas.insert(UI_AREA_NAME_MAIN.to_string(), UIArea { name: UI_AREA_NAME_MAIN.to_string(), area: total_area });
+    areas.insert(
+        UI_AREA_NAME_MAIN.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_MAIN.to_string(),
+            area: total_area,
+        },
+    );
     areas
 }
 
-fn build_split_areas(total_area: Area) -> HashMap::<String, UIArea> {
+fn build_split_areas(total_area: Area) -> HashMap<String, UIArea> {
     let rects = Layout::default()
         .direction(Direction::Vertical)
-        .constraints(
-            [
-                Constraint::Percentage(80),
-                Constraint::Percentage(20)
-            ].as_ref()
-        )
+        .constraints([Constraint::Percentage(80), Constraint::Percentage(20)].as_ref())
         .split(total_area.to_rect());
 
     let mut areas = HashMap::<String, UIArea>::new();
     let main_area = Area::from_rect(rects[0]);
     let console_area = Area::from_rect(rects[1]);
-    areas.insert(UI_AREA_NAME_MAIN.to_string(), UIArea { name: UI_AREA_NAME_MAIN.to_string(), area: main_area });
-    areas.insert(UI_AREA_NAME_CONSOLE.to_string(), UIArea { name: UI_AREA_NAME_CONSOLE.to_string(), area: console_area });
+    areas.insert(
+        UI_AREA_NAME_MAIN.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_MAIN.to_string(),
+            area: main_area,
+        },
+    );
+    areas.insert(
+        UI_AREA_NAME_CONSOLE.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_CONSOLE.to_string(),
+            area: console_area,
+        },
+    );
     areas
 }
 
@@ -63,16 +86,11 @@ pub main_area : BorderedArea,
 pub console_area : BorderedArea,
 pub minimap_area : BorderedArea
  */
-fn build_combat_view_areas(total_area: Area) -> HashMap::<String, UIArea>  {
+fn build_combat_view_areas(total_area: Area) -> HashMap<String, UIArea> {
     // Split the entire view area into main and console
     let ui_areas = Layout::default()
         .direction(Direction::Vertical)
-        .constraints(
-            [
-                Constraint::Percentage(80),
-                Constraint::Percentage(20)
-            ].as_ref()
-        )
+        .constraints([Constraint::Percentage(80), Constraint::Percentage(20)].as_ref())
         .split(total_area.to_rect());
 
     let mut console_rect = ui_areas[1].clone();
@@ -94,36 +112,58 @@ fn build_combat_view_areas(total_area: Area) -> HashMap::<String, UIArea>  {
     let minimap_area = BorderedArea::from_area(minimap_ui_area).unwrap();
 
     let mut areas = HashMap::<String, UIArea>::new();
-    areas.insert(UI_AREA_NAME_MAIN.to_string(), UIArea { name: UI_AREA_NAME_MAIN.to_string(), area: main_area.outer });
-    areas.insert(UI_AREA_NAME_CONSOLE.to_string(), UIArea { name: UI_AREA_NAME_CONSOLE.to_string(), area: console_area.outer });
-    areas.insert(UI_AREA_NAME_MINIMAP.to_string(), UIArea { name: UI_AREA_NAME_MINIMAP.to_string(), area: minimap_area.outer });
+    areas.insert(
+        UI_AREA_NAME_MAIN.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_MAIN.to_string(),
+            area: main_area.outer,
+        },
+    );
+    areas.insert(
+        UI_AREA_NAME_CONSOLE.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_CONSOLE.to_string(),
+            area: console_area.outer,
+        },
+    );
+    areas.insert(
+        UI_AREA_NAME_MINIMAP.to_string(),
+        UIArea {
+            name: UI_AREA_NAME_MINIMAP.to_string(),
+            area: minimap_area.outer,
+        },
+    );
 
     areas
 }
 
 impl UIAreasBuilder {
-
     pub fn new(frame_size: Area) -> UIAreasBuilder {
-        UIAreasBuilder { frame_size, layout_type: LayoutType::StandardSplit }
+        UIAreasBuilder {
+            frame_size,
+            layout_type: LayoutType::StandardSplit,
+        }
     }
 
     pub fn needs_rebuilding(&self, total_area: Area) -> bool {
         let builder_frame_size = self.frame_size.to_rect();
 
         // If the currently stored frame area doesn't fit the provided one, we'll need to rebuild it.
-        return if builder_frame_size.width > total_area.width || builder_frame_size.height > total_area.height {
+        return if builder_frame_size.width > total_area.width
+            || builder_frame_size.height > total_area.height
+        {
             true
         } else {
             false
-        }
+        };
     }
 
     /*
-      Builds the replacement for Frame.size() based on the target resolution
-      This is meant to represent the total available view area
-     */
+     Builds the replacement for Frame.size() based on the target resolution
+     This is meant to represent the total available view area
+    */
     fn build_total_area(&self) -> Area {
-        let frame_size : Rect = self.frame_size.to_rect();
+        let frame_size: Rect = self.frame_size.to_rect();
         if frame_size.width >= 80 && frame_size.height >= 24 {
             return Area::new(Position::zero(), frame_size.width, frame_size.height);
         } else {
@@ -136,23 +176,26 @@ impl UIAreasBuilder {
     // Otherwise returns the original frame size
     pub fn build(&self) -> (LayoutType, UIAreas) {
         let total_area = self.build_total_area();
-        info!("Building layout of type: {:?} with total area: {:?}", self.layout_type, total_area);
+        info!(
+            "Building layout of type: {:?} with total area: {:?}",
+            self.layout_type, total_area
+        );
         match self.layout_type {
             StandardSplit => {
                 let areas = build_split_areas(total_area);
-                return (StandardSplit, UIAreas::new(areas))
-            },
+                return (StandardSplit, UIAreas::new(areas));
+            }
             SingleMainWindow => {
-                let areas= build_single_main_window_areas(total_area);
-                return (SingleMainWindow, UIAreas::new(areas))
-            },
+                let areas = build_single_main_window_areas(total_area);
+                return (SingleMainWindow, UIAreas::new(areas));
+            }
             SingleMainWindowCentered => {
                 let areas = build_single_main_window_centered_areas(total_area);
-                return (SingleMainWindowCentered, UIAreas::new(areas))
-            },
+                return (SingleMainWindowCentered, UIAreas::new(areas));
+            }
             CombatView => {
                 let areas = build_combat_view_areas(total_area);
-                return (CombatView, UIAreas::new(areas))
+                return (CombatView, UIAreas::new(areas));
             }
         };
     }
@@ -170,7 +213,9 @@ impl UIAreasBuilder {
 #[cfg(test)]
 mod tests {
     use crate::map::position::{Area, Position};
-    use crate::ui::ui_areas::{UIArea, UI_AREA_NAME_CONSOLE, UI_AREA_NAME_MAIN, UI_AREA_NAME_MINIMAP};
+    use crate::ui::ui_areas::{
+        UI_AREA_NAME_CONSOLE, UI_AREA_NAME_MAIN, UI_AREA_NAME_MINIMAP, UIArea,
+    };
     use crate::ui::ui_areas_builder::UIAreasBuilder;
     use crate::ui::ui_layout::LayoutType;
 
@@ -184,7 +229,7 @@ mod tests {
     #[test]
     pub fn test_build_standard_split_80_24() {
         // GIVEN a frame size of 80x24
-        let frame_size =  Area::new(Position::new(0,0), 80, 24);
+        let frame_size = Area::new(Position::new(0, 0), 80, 24);
         // WHEN we call to build the standard split areas (default)
         let builder = UIAreasBuilder::new(frame_size);
         let result = builder.build();
@@ -199,7 +244,7 @@ mod tests {
         let main_area = main_area_result.unwrap();
         // First area
         // Height is 80% of the 24 lines == 19 (from 0-19 inclusive)
-        assert_area(main_area, 0,0, 80, 19);
+        assert_area(main_area, 0, 0, 80, 19);
 
         let console_area_result = areas.get_area(UI_AREA_NAME_CONSOLE);
         assert!(console_area_result.is_some());
@@ -207,13 +252,13 @@ mod tests {
         // Second area
         // Starts at the 2nd of the first area (19) (From 19-24 inclusive)
         // Height is 20% of the 24 lines == 5
-        assert_area(console_area, 0,19, 80, 5);
+        assert_area(console_area, 0, 19, 80, 5);
     }
 
     #[test]
     pub fn test_build_single_main_80_24() {
         // GIVEN a frame size of 80x24
-        let frame_size =  Area::new(Position::new(0,0), 80, 24);
+        let frame_size = Area::new(Position::new(0, 0), 80, 24);
         // WHEN we call to build the a single main window
         let result = UIAreasBuilder::new(frame_size)
             .layout_type(LayoutType::SingleMainWindow)
@@ -229,17 +274,18 @@ mod tests {
         assert!(main_area_result.is_some());
         let main_area = main_area_result.unwrap();
         // Height is 80% of the 24 lines == 19 (from 0-19 inclusive)
-        assert_area(main_area, 0,0, 80, 24);
+        assert_area(main_area, 0, 0, 80, 24);
     }
 
     #[test]
     fn test_build_combat_view_areas() {
         // GIVEN a frame size of 80x24
-        let frame_size =  Area::new(Position::new(0,0), 80, 24);
+        let frame_size = Area::new(Position::new(0, 0), 80, 24);
         // WHEN we call to build view areas
         let result = UIAreasBuilder::new(frame_size)
             .layout_type(LayoutType::CombatView)
-            .build().1;
+            .build()
+            .1;
 
         // THEN we expect
         // A main area of
@@ -263,6 +309,5 @@ mod tests {
         assert_eq!(16, minimap_area.outer.width);
         // AND the same height as the console width
         assert_eq!(5, minimap_area.outer.height);
-
     }
 }

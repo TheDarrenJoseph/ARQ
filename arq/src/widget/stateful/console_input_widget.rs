@@ -1,33 +1,40 @@
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
+use ratatui::prelude::Widget;
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::{Block, Borders, StatefulWidget};
-use ratatui::prelude::Widget;
 
-use crate::widget::{build_buffer, StatefulWidgetType};
+use crate::widget::{StatefulWidgetType, build_buffer};
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ConsoleInputState {
     pub selected: bool,
     length: i8,
-    input : String,
+    input: String,
     input_padding: i8,
     selected_index: i8,
 }
 
 impl ConsoleInputState {
-    pub const fn new(
-        length: i8,
-        input: String,
-        input_padding: i8
-    ) -> ConsoleInputState {
-        ConsoleInputState { selected: false, length, input, input_padding, selected_index: 0 }
+    pub const fn new(length: i8, input: String, input_padding: i8) -> ConsoleInputState {
+        ConsoleInputState {
+            selected: false,
+            length,
+            input,
+            input_padding,
+            selected_index: 0,
+        }
     }
 }
 
 pub fn build_console_input(length: i8, input: String, input_padding: i8) -> StatefulWidgetType {
-    StatefulWidgetType::Console( ConsoleInputState { selected: false, length, input, input_padding,  selected_index: 0 })
+    StatefulWidgetType::Console(ConsoleInputState {
+        selected: false,
+        length,
+        input,
+        input_padding,
+        selected_index: 0,
+    })
 }
 
 impl ConsoleInputState {
@@ -35,7 +42,7 @@ impl ConsoleInputState {
         return self.input.len() >= self.length.clone() as usize;
     }
 
-    pub fn add_char(&mut self, c : char) {
+    pub fn add_char(&mut self, c: char) {
         if !self.buffer_full() {
             self.input.push_str(&String::from(c));
         }
@@ -51,18 +58,16 @@ impl ConsoleInputState {
         self.input.clone()
     }
 
-    pub fn set_input(&mut self, input: String)  {
+    pub fn set_input(&mut self, input: String) {
         self.input = input
     }
-
 }
 
 impl StatefulWidget for ConsoleInputState {
     type State = ConsoleInputState;
 
     fn render(self, area: Rect, buf: &mut Buffer, _state: &mut Self::State) {
-        let window_block = Block::default()
-            .borders(Borders::ALL);
+        let window_block = Block::default().borders(Borders::ALL);
         window_block.render(area, buf);
 
         let input_start_index = area.left() + self.input_padding as u16;
@@ -75,7 +80,12 @@ impl StatefulWidget for ConsoleInputState {
         let mut line_no = self.input_padding as u16;
         for line in input_buffer.lines() {
             if line_no < area.height {
-                buf.set_string(input_start_index, area.top() + line_no, line, Style::default());
+                buf.set_string(
+                    input_start_index,
+                    area.top() + line_no,
+                    line,
+                    Style::default(),
+                );
                 line_no += 1;
             } else {
                 break;

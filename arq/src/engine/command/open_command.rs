@@ -1,3 +1,4 @@
+use crate::engine::command::CommandState;
 use crate::engine::command::command::{Command, CommandResult};
 use crate::engine::command::util::CurrentContainersData;
 use crate::engine::container_util;
@@ -23,10 +24,10 @@ use crate::map::objects::items::Item;
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::bindings::input_bindings::KeyBindings;
-use crate::ui::bindings::open_bindings::{map_open_input_to_side, OpenInput, OpenKeyBindings};
+use crate::ui::bindings::open_bindings::{OpenInput, OpenKeyBindings, map_open_input_to_side};
 use crate::ui::ui::UIViewMode::Map;
-use crate::ui::ui::{UIViewMode, UI};
-use crate::ui::ui_areas::{UIArea, UI_AREA_NAME_MAIN};
+use crate::ui::ui::{UI, UIViewMode};
+use crate::ui::ui_areas::{UI_AREA_NAME_MAIN, UIArea};
 use crate::ui::ui_layout::LayoutType;
 use crate::widget::standard::usage_line::UsageCommand;
 use crate::widget::stateful::container_choice_widget::build_container_choice_widget_data;
@@ -35,12 +36,11 @@ use crate::widget::stateful::container_widget::{
     ContainerWidget, ContainerWidgetData, WorldContainerWidgetData,
 };
 use crate::widget::{StandardWidgetType, StatefulWidgetType};
-use log::{debug, error, info};
 use crossterm::event::KeyCode;
+use log::{debug, error, info};
 use ratatui::backend::Backend;
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-use crate::engine::command::CommandState;
 
 pub struct OpenCommand {
     pub key_bindings: OpenKeyBindings,
@@ -87,7 +87,10 @@ fn world_container_default_usage_commands() -> Vec<UsageCommand> {
 }
 
 impl<B: ratatui::backend::Backend + 'static> Command<(), B> for OpenCommand {
-    async fn execute(&mut self, mut state: CommandState<'_, B>) -> Result<CommandResult<()>, ErrorWrapper> {
+    async fn execute(
+        &mut self,
+        mut state: CommandState<'_, B>,
+    ) -> Result<CommandResult<()>, ErrorWrapper> {
         // Use the existing map UI and update the console prompt to ask what to open
         let input_result = self.prompt(
             "What do you want to open?. Arrow keys to choose. Repeat usage to choose current location.".to_string(),
@@ -99,28 +102,18 @@ impl<B: ratatui::backend::Backend + 'static> Command<(), B> for OpenCommand {
             if side.is_some() {
                 let level = state.levels.get_level();
                 if let Some(p) = level.find_adjacent_player_position(side) {
-                    return Ok(
-                        CommandResult::for_done(
-                            self.open_container_at_pos(
-                                p,
-                                &mut state
-                            ).await?
-                        )
-                    );
+                    return Ok(CommandResult::for_done(
+                        self.open_container_at_pos(p, &mut state).await?,
+                    ));
                 }
             } else {
                 let level = state.levels.get_level();
                 // Current position
                 let player_pos = level.get_player_position();
                 if let Some(p) = player_pos {
-                    return Ok(
-                        CommandResult::for_done(
-                            self.open_container_at_pos(
-                                p,
-                                &mut state
-                            ).await?
-                        )
-                    );
+                    return Ok(CommandResult::for_done(
+                        self.open_container_at_pos(p, &mut state).await?,
+                    ));
                 }
             }
         }
@@ -130,7 +123,10 @@ impl<B: ratatui::backend::Backend + 'static> Command<(), B> for OpenCommand {
 }
 
 impl OpenCommand {
-    fn re_render<B: Backend>(&mut self, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+    fn re_render<B: Backend>(
+        &mut self,
+        state: &mut CommandState<'_, B>,
+    ) -> Result<(), ErrorWrapper> {
         let ui = &mut state.ui_wrapper.ui;
         let level = state.levels.get_level().clone();
         let _ = state.ui_wrapper.terminal_manager.draw(|frame| {
@@ -139,18 +135,29 @@ impl OpenCommand {
         Ok(())
     }
 
-    async fn prompt<B: Backend>(&mut self, prompt_text: String, state: &mut CommandState<'_, B>) -> Result<Option<OpenInput>, ErrorWrapper> {
+    async fn prompt<B: Backend>(
+        &mut self,
+        prompt_text: String,
+        state: &mut CommandState<'_, B>,
+    ) -> Result<Option<OpenInput>, ErrorWrapper> {
         state.ui_wrapper.ui.set_console_buffer(prompt_text);
         self.re_render(state)?;
 
-        let key = state.ui_wrapper.terminal_event_handler.next_key()
+        let key = state
+            .ui_wrapper
+            .terminal_event_handler
+            .next_key()
             .await
             .expect("Should return Key input");
 
         Ok(self.key_bindings.get_input(key).cloned())
     }
 
-    fn find_container<B: Backend>(&mut self, position: Position, state: &mut CommandState<'_, B>) -> Option<Container> {
+    fn find_container<B: Backend>(
+        &mut self,
+        position: Position,
+        state: &mut CommandState<'_, B>,
+    ) -> Option<Container> {
         if let Some(map) = &mut state.levels.get_level_mut().map {
             if let Some(c) = map.containers.get(&position) {
                 let item_count = c.get_top_level_count();
@@ -200,10 +207,22 @@ impl OpenCommand {
     // The initial event handling state (which tracks the containers being opened, and their widget data)
     // The initial container widget is sent to the UI
     // UI console and command hints are updated
-    async fn open_container_bootstrapping<B: Backend>(&mut self, c: &Container, state: &mut CommandState<'_, B>) -> OpenCommandChannels {
-        state.ui_wrapper.ui.set_console_buffer(UI_USAGE_HINT.to_string());
+    async fn open_container_bootstrapping<B: Backend>(
+        &mut self,
+        c: &Container,
+        state: &mut CommandState<'_, B>,
+    ) -> OpenCommandChannels {
+        state
+            .ui_wrapper
+            .ui
+            .set_console_buffer(UI_USAGE_HINT.to_string());
 
-        let frame_size = state.ui_wrapper.terminal_manager.terminal.get_frame().area();
+        let frame_size = state
+            .ui_wrapper
+            .terminal_manager
+            .terminal
+            .get_frame()
+            .area();
         let mut ui_layout = state.ui_wrapper.ui.ui_layout.clone().unwrap();
         let ui_areas = ui_layout.get_or_build_areas(frame_size, LayoutType::StandardSplit);
 
@@ -236,7 +255,10 @@ impl OpenCommand {
         // Add the container widget to the UI
         let container_widget =
             ContainerWidget::new(self.containers_data.current_container_id.unwrap());
-        state.ui_wrapper.ui.add_stateful_widget(StatefulWidgetType::Container(container_widget));
+        state
+            .ui_wrapper
+            .ui
+            .add_stateful_widget(StatefulWidgetType::Container(container_widget));
 
         OpenCommandChannels {
             container_event_receiver,
@@ -244,7 +266,11 @@ impl OpenCommand {
         }
     }
 
-    async fn open_container_at_pos<B: Backend>(&mut self, position: Position, state: &mut CommandState<'_, B>) -> Result<(), ErrorWrapper> {
+    async fn open_container_at_pos<B: Backend>(
+        &mut self,
+        position: Position,
+        state: &mut CommandState<'_, B>,
+    ) -> Result<(), ErrorWrapper> {
         self.re_render(state)?;
 
         let to_open: Option<Container> = self.find_container(position, state);
@@ -272,7 +298,7 @@ impl OpenCommand {
         &mut self,
         position: Position,
         container: &Container,
-        state: &mut CommandState<'_, B>
+        state: &mut CommandState<'_, B>,
     ) -> Result<(), ErrorWrapper> {
         log::info!(
             "Player opening container: {} at position: {:?}",
@@ -313,7 +339,13 @@ impl OpenCommand {
             // Whenever there's a UI event, ask the widget data to handle it
             debug!("[open_command] Waiting for a UI event");
 
-            if let Some(e) = state.ui_wrapper.terminal_event_handler.receiver.recv().await {
+            if let Some(e) = state
+                .ui_wrapper
+                .terminal_event_handler
+                .receiver
+                .recv()
+                .await
+            {
                 // If we have a container choice data set, it takes priority
                 // Handle any events specific to choosing a container
                 let choice_event = e.clone();

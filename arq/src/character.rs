@@ -2,25 +2,31 @@ use std::fmt::{Debug, Display, Formatter, Result};
 
 use uuid::Uuid;
 
-use crate::character::character_details::{build_default_character_details, CharacterDetails};
+use crate::character::character_details::{CharacterDetails, build_default_character_details};
 use crate::character::equipment::Equipment;
 use crate::character::stats::attributes::AttributeScore;
 use crate::map::objects::container::Container;
 use crate::map::position::Position;
 use crate::map::tile::{Colour, Symbol};
 
-pub mod characters;
-pub mod character_details;
-pub mod stats;
-pub mod equipment;
 pub mod battle;
 pub mod builder;
+pub mod character_details;
+pub mod characters;
+pub mod equipment;
+pub mod stats;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Race {Human,Goblin}
+pub enum Race {
+    Human,
+    Goblin,
+}
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum Class {None,Warrior}
+pub enum Class {
+    None,
+    Warrior,
+}
 
 impl Display for Class {
     fn fmt(&self, f: &mut Formatter) -> Result {
@@ -30,27 +36,21 @@ impl Display for Class {
 
 #[derive(Clone, Debug)]
 pub struct Character {
-    id : Uuid,
-    name : String,
+    id: Uuid,
+    name: String,
     character_details: CharacterDetails,
     symbol: Symbol,
     health: i8,
     position: Position,
     inventory: Container,
-    equipment: Equipment
+    equipment: Equipment,
 }
 
 pub fn determine_class(name: String) -> Option<Class> {
     match name.as_str() {
-        "None" => {
-            Some(Class::None)
-        }
-        "Warrior" => {
-            Some(Class::Warrior)
-        }
-        _ => {
-            None
-        }
+        "None" => Some(Class::None),
+        "Warrior" => Some(Class::Warrior),
+        _ => None,
     }
 }
 
@@ -66,19 +66,50 @@ pub fn build_npc(name : String, position: Position, symbol: char, symbol_colour:
 }*/
 
 impl Character {
-    pub fn new(name : String, position: Position, symbol: Symbol, inventory: Container) -> Character {
+    pub fn new(
+        name: String,
+        position: Position,
+        symbol: Symbol,
+        inventory: Container,
+    ) -> Character {
         let id = Uuid::new_v4();
         let health = 100;
         let character_details = build_default_character_details();
         let equipment = Equipment::new();
 
-        let player = Character { id, name, character_details, symbol, health, position, inventory, equipment };
+        let player = Character {
+            id,
+            name,
+            character_details,
+            symbol,
+            health,
+            position,
+            inventory,
+            equipment,
+        };
         return player;
     }
 
-    pub fn new_detailed(name : String, position: Position, character_details: CharacterDetails, symbol: Symbol, health: i8, inventory: Container, equipment: Equipment) -> Character {
+    pub fn new_detailed(
+        name: String,
+        position: Position,
+        character_details: CharacterDetails,
+        symbol: Symbol,
+        health: i8,
+        inventory: Container,
+        equipment: Equipment,
+    ) -> Character {
         let id = Uuid::new_v4();
-        let player = Character { id, name, character_details, symbol, health, position, inventory, equipment };
+        let player = Character {
+            id,
+            name,
+            character_details,
+            symbol,
+            health,
+            position,
+            inventory,
+            equipment,
+        };
         return player;
     }
 
@@ -86,7 +117,7 @@ impl Character {
         return self.name.clone();
     }
 
-    pub fn set_name(&mut self, name : String) {
+    pub fn set_name(&mut self, name: String) {
         self.name = name;
     }
 
@@ -121,13 +152,13 @@ impl Character {
     pub fn get_inventory(&self) -> &Container {
         return &self.inventory;
     }
-    
+
     pub fn get_inventory_mut(&mut self) -> &mut Container {
         return &mut self.inventory;
     }
 
     pub fn set_inventory(&mut self, container: Container) {
-       self.inventory = container;
+        self.inventory = container;
     }
 
     pub fn set_equipment(&mut self, equipment: Equipment) {
@@ -174,7 +205,7 @@ impl Character {
         self.character_details.get_attributes()
     }
 
-    pub fn set_attribute_scores(&mut self, scores : Vec<AttributeScore> ) {
+    pub fn set_attribute_scores(&mut self, scores: Vec<AttributeScore>) {
         self.character_details.set_attributes(scores);
     }
 }
@@ -183,9 +214,9 @@ impl Character {
 mod tests {
     use uuid::Uuid;
 
+    use crate::character::Character;
     use crate::character::character_details::build_default_character_details;
     use crate::character::equipment::Equipment;
-    use crate::character::Character;
     use crate::map::objects::container::{Container, ContainerType};
     use crate::map::position::Position;
     use crate::map::tile::{Colour, Symbol};
@@ -195,12 +226,32 @@ mod tests {
         let id = Uuid::new_v4();
         let name = String::from("Test Person");
         let character_details = build_default_character_details();
-        let symbol = Symbol { character: '@', colour: Colour::Green };
+        let symbol = Symbol {
+            character: '@',
+            colour: Colour::Green,
+        };
         let health = 100;
-        let position = Position { x: 1, y: 1};
-        let inventory = Container::new(Uuid::new_v4(), "Test Person's Inventory".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let position = Position { x: 1, y: 1 };
+        let inventory = Container::new(
+            Uuid::new_v4(),
+            "Test Person's Inventory".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         let equipment = Equipment::new();
-        let mut character = Character { id, name, character_details, symbol, health, position, inventory, equipment };
+        let mut character = Character {
+            id,
+            name,
+            character_details,
+            symbol,
+            health,
+            position,
+            inventory,
+            equipment,
+        };
 
         assert_eq!("Test Person", character.get_name());
         assert_eq!(100, character.get_health());

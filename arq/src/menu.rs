@@ -1,14 +1,14 @@
 use crate::global_flags::ENTER_KEY;
+use crossterm::event::KeyCode;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::{Block, Borders, List, ListItem};
-use crossterm::event::KeyCode;
 
 pub struct Menu {
     pub menu_titles: Vec<String>,
     pub highlight_text: Option<String>,
     pub selection: usize,
     pub selected: bool,
-    pub exit: bool
+    pub exit: bool,
 }
 
 pub trait ToList {
@@ -23,11 +23,14 @@ pub trait Selection {
 
 impl ToList for Menu {
     fn to_list(&self) -> List<'_> {
-        let menu_items: Vec<ListItem> = self.menu_titles.iter().cloned().map(ListItem::new).collect();
+        let menu_items: Vec<ListItem> = self
+            .menu_titles
+            .iter()
+            .cloned()
+            .map(ListItem::new)
+            .collect();
         let mut list = List::new(menu_items)
-            .block(Block::default()
-                .borders(Borders::NONE)
-            )
+            .block(Block::default().borders(Borders::NONE))
             .style(Style::default().fg(Color::White))
             .highlight_style(Style::default().fg(Color::Red));
 
@@ -80,12 +83,30 @@ impl Selection for Menu {
 }
 
 pub fn build_start_menu(game_started: bool) -> Menu {
-
-    let play_or_resume = if game_started { "Resume".to_owned() } else { "Play".to_owned() };
-    let exit_or_quit = if game_started { "Exit to menu".to_owned() } else { "Quit".to_owned() };
-    let titles = vec![play_or_resume, "Settings".to_owned(), "Info".to_owned(), exit_or_quit];
+    let play_or_resume = if game_started {
+        "Resume".to_owned()
+    } else {
+        "Play".to_owned()
+    };
+    let exit_or_quit = if game_started {
+        "Exit to menu".to_owned()
+    } else {
+        "Quit".to_owned()
+    };
+    let titles = vec![
+        play_or_resume,
+        "Settings".to_owned(),
+        "Info".to_owned(),
+        exit_or_quit,
+    ];
     let prompt = Some("-> ".to_owned());
-    let menu = Menu { menu_titles : titles,  highlight_text : prompt, selection : 0, selected: false, exit: false};
+    let menu = Menu {
+        menu_titles: titles,
+        highlight_text: prompt,
+        selection: 0,
+        selected: false,
+        exit: false,
+    };
     menu
 }
 
@@ -93,9 +114,15 @@ pub fn build_start_menu(game_started: bool) -> Menu {
 mod tests {
     use crate::menu::{Menu, Selection};
 
-    fn build_test_menu() ->  Menu {
-        let titles = vec!["A".to_owned(), "B".to_owned(),  "C".to_owned()];
-        Menu { menu_titles : titles,  highlight_text : None, selection : 0, selected: false, exit: false}
+    fn build_test_menu() -> Menu {
+        let titles = vec!["A".to_owned(), "B".to_owned(), "C".to_owned()];
+        Menu {
+            menu_titles: titles,
+            highlight_text: None,
+            selection: 0,
+            selected: false,
+            exit: false,
+        }
     }
 
     #[test]

@@ -1,28 +1,37 @@
 use crate::engine::event::container::OpenedContainerEventType;
 use crate::util::describe_key;
+use crossterm::event::KeyCode;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::prelude::{Style, Widget};
-use crossterm::event::KeyCode;
 
-#[derive(Eq)]
-#[derive(PartialEq)]
-#[derive(Debug)]
-#[derive(Clone)]
-pub struct UsageCommand  {
-    pub key : KeyCode,
-    pub description : String,
+#[derive(Eq, PartialEq, Debug, Clone)]
+pub struct UsageCommand {
+    pub key: KeyCode,
+    pub description: String,
     // If needed, we can indicate the opened container event type to use for this
-    pub opened_container_event_type: Option<OpenedContainerEventType>
+    pub opened_container_event_type: Option<OpenedContainerEventType>,
 }
 
 impl UsageCommand {
     pub const fn new(key: KeyCode, description: String) -> Self {
-        UsageCommand { key, description, opened_container_event_type: None }
+        UsageCommand {
+            key,
+            description,
+            opened_container_event_type: None,
+        }
     }
 
-    pub const fn for_container_event(key: KeyCode, description: String, opened_container_event_type: OpenedContainerEventType) -> Self {
-        UsageCommand { key, description, opened_container_event_type: Some(opened_container_event_type) }
+    pub const fn for_container_event(
+        key: KeyCode,
+        description: String,
+        opened_container_event_type: OpenedContainerEventType,
+    ) -> Self {
+        UsageCommand {
+            key,
+            description,
+            opened_container_event_type: Some(opened_container_event_type),
+        }
     }
 
     pub fn get_key(self) -> KeyCode {
@@ -36,32 +45,33 @@ impl UsageCommand {
     }
 }
 
-#[derive(Clone)]
-#[derive(Debug)]
-#[derive(Eq)]
-#[derive(PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UsageLineWidget {
-    pub commands : Vec<UsageCommand>
+    pub commands: Vec<UsageCommand>,
 }
 
 impl Widget for UsageLineWidget {
-    fn render(self, area: Rect, buf: &mut Buffer) where Self: Sized {
+    fn render(self, area: Rect, buf: &mut Buffer)
+    where
+        Self: Sized,
+    {
         let line = self.describe();
         buf.set_string(area.x, area.y, line.as_str(), Style::default());
     }
 }
 
-
 impl UsageLineWidget {
     pub fn new() -> Self {
-        UsageLineWidget { commands: Self::default_commands() }
+        UsageLineWidget {
+            commands: Self::default_commands(),
+        }
     }
-    
+
     pub fn reset_commands(&mut self) {
         self.commands = Self::default_commands();
     }
-    
-    pub fn for_commands(commands : Vec<UsageCommand>) -> Self {
+
+    pub fn for_commands(commands: Vec<UsageCommand>) -> Self {
         UsageLineWidget { commands }
     }
 
@@ -69,10 +79,10 @@ impl UsageLineWidget {
         vec![
             UsageCommand::new(KeyCode::Char('i'), String::from("Inventory")),
             UsageCommand::new(KeyCode::Char('o'), String::from("Open")),
-            UsageCommand::new(KeyCode::Char('k'), String::from("Look"))
+            UsageCommand::new(KeyCode::Char('k'), String::from("Look")),
         ]
     }
-    
+
     pub fn describe(&self) -> String {
         let mut description = String::from("");
         let len = self.commands.len();

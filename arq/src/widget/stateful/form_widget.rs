@@ -1,15 +1,15 @@
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::UIEvent;
+use crate::widget::StatefulWidgetType;
 use crate::widget::stateful::boolean_widget::BooleanToggleWidget;
 use crate::widget::stateful::dropdown_widget::DropdownInputWidget;
 use crate::widget::stateful::number_widget::NumberInputWidget;
 use crate::widget::stateful::text_widget::TextInputWidget;
 use crate::widget::widgets::WidgetList;
-use crate::widget::StatefulWidgetType;
+use crossterm::event::{Event, KeyCode};
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::widgets::StatefulWidget;
-use crossterm::event::{Event, KeyCode};
 
 #[derive(Debug, Clone)]
 pub struct FormWidget {}
@@ -142,13 +142,13 @@ impl UIEventHandler for FormWidgetData {
                                     },
                                     _ => {}
                                 }
-                            },
+                            }
                             _ => {}
                         }
-                    },
+                    }
                     UIEvent::Tick | UIEvent::AppEvent(_) => {}
                 }
-            },
+            }
             None => {}
         }
     }

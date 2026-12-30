@@ -2,8 +2,8 @@ use ratatui::layout::Rect;
 
 #[derive(Clone, Debug)]
 pub struct Resolution {
-    pub width : u16,
-    pub height : u16
+    pub width: u16,
+    pub height: u16,
 }
 
 pub const MIN_RESOLUTION: Resolution = Resolution::new(80, 24);
@@ -14,7 +14,10 @@ impl Resolution {
         Resolution { width, height }
     }
     pub const fn from_rect(rect: Rect) -> Resolution {
-        Resolution { width: rect.width, height: rect.height }
+        Resolution {
+            width: rect.width,
+            height: rect.height,
+        }
     }
 
     pub fn to_rect(&self) -> Rect {
@@ -22,7 +25,7 @@ impl Resolution {
             x: 0,
             y: 0,
             width: self.width,
-            height: self.height
+            height: self.height,
         }
     }
 }

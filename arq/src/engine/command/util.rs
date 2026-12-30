@@ -7,18 +7,18 @@ use uuid::Uuid;
 #[derive(Clone, Debug)]
 pub struct CurrentContainersData {
     pub(crate) current_container_id: Option<Uuid>,
-    pub(crate) container_ids : Vec<Uuid>,
-    pub(crate) widget_data_by_id : HashMap<Uuid, ContainerWidgetData>,
-    pub(crate) container_choice_data : Option<ContainerChoiceWidgetData>
+    pub(crate) container_ids: Vec<Uuid>,
+    pub(crate) widget_data_by_id: HashMap<Uuid, ContainerWidgetData>,
+    pub(crate) container_choice_data: Option<ContainerChoiceWidgetData>,
 }
 
 impl CurrentContainersData {
     pub fn new() -> CurrentContainersData {
         CurrentContainersData {
             current_container_id: None,
-            container_ids : vec![],
-            widget_data_by_id : HashMap::new(),
-            container_choice_data: None
+            container_ids: vec![],
+            widget_data_by_id: HashMap::new(),
+            container_choice_data: None,
         }
     }
 

@@ -1,6 +1,6 @@
 use log::{error, info};
-use rand::distr::StandardUniform;
 use rand::RngExt;
+use rand::distr::StandardUniform;
 use rand_pcg::Pcg64;
 use std::collections::HashMap;
 use std::future::Future;
@@ -13,10 +13,10 @@ use crate::engine::pathfinding::Pathfinding;
 use crate::map::objects::container::{Container, ContainerType};
 use crate::map::objects::door::build_door;
 use crate::map::objects::items::{Item, MaterialType};
-use crate::map::position::{build_square_area, Area, Position, Side};
-use crate::map::room::{build_room, Room};
+use crate::map::position::{Area, Position, Side, build_square_area};
+use crate::map::room::{Room, build_room};
 use crate::map::tile::TileType::{Door, Entry, Exit, NoTile, Wall};
-use crate::map::tile::{build_library, TileDetails, TileType};
+use crate::map::tile::{TileDetails, TileType, build_library};
 use crate::map::{Map, Tiles};
 use crate::progress::{MultiStepProgress, Step};
 
@@ -26,24 +26,46 @@ pub struct MapGenerator {
     max_room_size: u16,
     room_area_quota_percentage: u16,
     max_door_count: u16,
-    tile_library :  HashMap<TileType, TileDetails>,
-    map_area : Area,
-    taken_positions : Vec<Position>,
-    possible_room_positions : Vec<Position>,
+    tile_library: HashMap<TileType, TileDetails>,
+    map_area: Area,
+    taken_positions: Vec<Position>,
+    possible_room_positions: Vec<Position>,
     pub rng: Pcg64,
     pub progress: MultiStepProgress,
     pub map: Map,
-    pub tx: UnboundedSender<MultiStepProgress>
+    pub tx: UnboundedSender<MultiStepProgress>,
 }
 
-pub fn build_generator<'a>(rng : &Pcg64, map_area : Area, tx: UnboundedSender<MultiStepProgress>) -> MapGenerator {
+pub fn build_generator<'a>(
+    rng: &Pcg64,
+    map_area: Area,
+    tx: UnboundedSender<MultiStepProgress>,
+) -> MapGenerator {
     let map_generation_steps: Vec<Step> = vec![
-        Step { id: String::from("mapgen"), description: String::from("Generating map...") },
-        Step { id: String::from("entry/exits"),  description: String::from("Adding entry/exit...") },
-        Step { id: String::from("rooms"), description: String::from("Applying rooms...") },
-        Step { id: String::from("pathfinding"), description: String::from("Pathfinding...") },
-        Step { id: String::from("containers"), description: String::from("Generating containers...") },
-        Step { id: String::from("completed"), description: String::from("DONE! [ any key to start ]") }
+        Step {
+            id: String::from("mapgen"),
+            description: String::from("Generating map..."),
+        },
+        Step {
+            id: String::from("entry/exits"),
+            description: String::from("Adding entry/exit..."),
+        },
+        Step {
+            id: String::from("rooms"),
+            description: String::from("Applying rooms..."),
+        },
+        Step {
+            id: String::from("pathfinding"),
+            description: String::from("Pathfinding..."),
+        },
+        Step {
+            id: String::from("containers"),
+            description: String::from("Generating containers..."),
+        },
+        Step {
+            id: String::from("completed"),
+            description: String::from("DONE! [ any key to start ]"),
+        },
     ];
 
     let progress = MultiStepProgress::for_steps_not_started(map_generation_steps);
@@ -56,31 +78,89 @@ pub fn build_generator<'a>(rng : &Pcg64, map_area : Area, tx: UnboundedSender<Mu
         tile_library: build_library(),
         map_area,
         taken_positions: Vec::new(),
-        possible_room_positions : Vec::new(),
+        possible_room_positions: Vec::new(),
         rng: rng.clone(),
         progress,
-        map: Map {area: map_area, tiles: Tiles { tiles: Vec::new() }, rooms: Vec::new(), containers: HashMap::new()},
-        tx
+        map: Map {
+            area: map_area,
+            tiles: Tiles { tiles: Vec::new() },
+            rooms: Vec::new(),
+            containers: HashMap::new(),
+        },
+        tx,
     }
 }
 
 pub fn build_dev_chest() -> Container {
-    let mut container = Container::new(Uuid::new_v4(), "Chest".to_owned(), '$', 50.0, 1, ContainerType::AREA, 100);
+    let mut container = Container::new(
+        Uuid::new_v4(),
+        "Chest".to_owned(),
+        '$',
+        50.0,
+        1,
+        ContainerType::AREA,
+        100,
+    );
 
     // Items totalling 7 weight
-    let bronze_bar = Item::new(Uuid::new_v4(), "Bronze Bar".to_owned(), MaterialType::BRONZE, 'X', 1.0, 50);
-    let mut bag = Container::new(Uuid::new_v4(), "Bag".to_owned(), '$', 5.0, 50, ContainerType::OBJECT, 50);
-    let mut carton = Container::new(Uuid::new_v4(), "Carton".to_owned(), '$', 1.0, 50, ContainerType::OBJECT, 5);
-    let tin_bar = Item::new(Uuid::new_v4(), "Tin Bar".to_owned(), MaterialType::TIN, 'X', 1.0, 50);
-    carton.add_item(tin_bar).expect("Tin bar should have been added to the carton!");
-    bag.add(carton).expect("The carton should have been added to the bag!");
-    bag.add_item(bronze_bar).expect("Bronze bar should have been added to the bag!");
-    container.add(bag).expect("The Bag should have been added to the Chest");
+    let bronze_bar = Item::new(
+        Uuid::new_v4(),
+        "Bronze Bar".to_owned(),
+        MaterialType::BRONZE,
+        'X',
+        1.0,
+        50,
+    );
+    let mut bag = Container::new(
+        Uuid::new_v4(),
+        "Bag".to_owned(),
+        '$',
+        5.0,
+        50,
+        ContainerType::OBJECT,
+        50,
+    );
+    let mut carton = Container::new(
+        Uuid::new_v4(),
+        "Carton".to_owned(),
+        '$',
+        1.0,
+        50,
+        ContainerType::OBJECT,
+        5,
+    );
+    let tin_bar = Item::new(
+        Uuid::new_v4(),
+        "Tin Bar".to_owned(),
+        MaterialType::TIN,
+        'X',
+        1.0,
+        50,
+    );
+    carton
+        .add_item(tin_bar)
+        .expect("Tin bar should have been added to the carton!");
+    bag.add(carton)
+        .expect("The carton should have been added to the bag!");
+    bag.add_item(bronze_bar)
+        .expect("Bronze bar should have been added to the bag!");
+    container
+        .add(bag)
+        .expect("The Bag should have been added to the Chest");
 
     // 60 extra weight
     for i in 1..=60 {
-        let test_item = Item::new(Uuid::new_v4(), format!("Test Item {}", i), MaterialType::UNKNOWN, '$', 1.0, 100);
-        container.add_item(test_item).expect(format!("Test Item {} should have been added to the container", i).as_str());
+        let test_item = Item::new(
+            Uuid::new_v4(),
+            format!("Test Item {}", i),
+            MaterialType::UNKNOWN,
+            '$',
+            1.0,
+            100,
+        );
+        container
+            .add_item(test_item)
+            .expect(format!("Test Item {} should have been added to the container", i).as_str());
     }
     return container;
 }
@@ -96,7 +176,10 @@ fn generate_room_containers(rng: &mut Pcg64, room: Room) -> HashMap<Position, Co
         for _i in 0..container_count {
             let random_x: u16 = rng.random_range(0..size_x) as u16;
             let random_y: u16 = rng.random_range(0..size_y) as u16;
-            let container_position = Position { x: inside_area.start_position.x.clone() + random_x, y: inside_area.start_position.y.clone() + random_y };
+            let container_position = Position {
+                x: inside_area.start_position.x.clone() + random_x,
+                y: inside_area.start_position.y.clone() + random_y,
+            };
             container_map.insert(container_position, build_dev_chest());
         }
     }
@@ -104,7 +187,7 @@ fn generate_room_containers(rng: &mut Pcg64, room: Room) -> HashMap<Position, Co
     container_map
 }
 
-impl <'rng> Future for MapGenerator {
+impl<'rng> Future for MapGenerator {
     type Output = Map;
 
     fn poll(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -112,12 +195,11 @@ impl <'rng> Future for MapGenerator {
             Poll::Ready(self.map.clone())
         } else {
             Poll::Pending
-        }
+        };
     }
 }
 
 impl MapGenerator {
-
     pub fn add_area_containers(&mut self) {
         let mut area_container_count = 0;
         let area_containers = self.build_area_containers();
@@ -127,9 +209,11 @@ impl MapGenerator {
             self.map.containers.insert(pos, container);
             area_container_count += 1;
         }
-        log::info!("Added {} general area containers to the map.", area_container_count);
+        log::info!(
+            "Added {} general area containers to the map.",
+            area_container_count
+        );
     }
-
 
     // Need to run after tile additions
     pub fn add_containers(&mut self) {
@@ -163,8 +247,14 @@ impl MapGenerator {
     }
 
     fn send_progress(&mut self) {
-        info!("Sending progress {}/{}", self.progress.get_current_step_number(), self.progress.step_count());
-        self.tx.send(self.progress.clone()).expect("Progress should have been send to the tx channel");
+        info!(
+            "Sending progress {}/{}",
+            self.progress.get_current_step_number(),
+            self.progress.step_count()
+        );
+        self.tx
+            .send(self.progress.clone())
+            .expect("Progress should have been send to the tx channel");
     }
 
     pub fn generate(&mut self) -> &mut MapGenerator {
@@ -196,7 +286,7 @@ impl MapGenerator {
         self.progress.next_step();
         self.send_progress();
 
-        return self
+        return self;
     }
 
     fn add_entry_and_exit(&mut self) {
@@ -204,39 +294,44 @@ impl MapGenerator {
         let rooms_len = rooms.len();
 
         let mut updated_entry_room = None;
-        let mut entry_idx : usize = 0;
+        let mut entry_idx: usize = 0;
         while updated_entry_room.is_none() {
             entry_idx = self.rng.random_range(0..rooms_len) as usize;
             let entry_room = rooms.get(entry_idx).unwrap().clone();
             log::info!("Adding entry..");
             updated_entry_room = self.add_entry(entry_room);
         }
-        log::info!("Entry at pos: {:?}..", updated_entry_room.as_ref().unwrap().get_entry().unwrap());
-
+        log::info!(
+            "Entry at pos: {:?}..",
+            updated_entry_room.as_ref().unwrap().get_entry().unwrap()
+        );
 
         let mut updated_exit_room = None;
-        let mut exit_idx : usize = 0;
+        let mut exit_idx: usize = 0;
         while updated_exit_room.is_none() {
             exit_idx = self.rng.random_range(0..rooms_len) as usize;
             let exit_room = rooms.get(exit_idx).unwrap().clone();
             log::info!("Adding exit..");
             updated_exit_room = self.add_exit(exit_room);
         }
-        log::info!("Exit at pos: {:?}..", updated_exit_room.as_ref().unwrap().get_exit().unwrap());
+        log::info!(
+            "Exit at pos: {:?}..",
+            updated_exit_room.as_ref().unwrap().get_exit().unwrap()
+        );
 
         let mut_rooms = &mut self.map.rooms;
         *mut_rooms.get_mut(entry_idx).unwrap() = updated_entry_room.unwrap();
         *mut_rooms.get_mut(exit_idx).unwrap() = updated_exit_room.unwrap();
     }
 
-    fn path_rooms(&mut self){
+    fn path_rooms(&mut self) {
         log::info!("Pathing rooms...");
         let tile_library = crate::map::tile::build_library();
         let corridor_tile = &tile_library[&TileType::Corridor].clone();
         let rooms = self.map.get_rooms().clone();
-        for i in 0..rooms.len()-1 {
+        for i in 0..rooms.len() - 1 {
             let room1 = rooms[i].clone();
-            let room2 = rooms[i+1].clone();
+            let room2 = rooms[i + 1].clone();
 
             for door1 in room1.get_doors() {
                 let door1_position = door1.position;
@@ -269,8 +364,8 @@ impl MapGenerator {
         let inside_area = updated_room.get_inside_area();
 
         let mut target = None;
-        for x in inside_area.start_position.x ..= inside_area.end_position.x {
-            for y in inside_area.start_position.y ..= inside_area.end_position.y {
+        for x in inside_area.start_position.x..=inside_area.end_position.x {
+            for y in inside_area.start_position.y..=inside_area.end_position.y {
                 let possible_target = Position { x, y };
                 if let Some(ex) = room.get_exit() {
                     if possible_target != ex {
@@ -279,7 +374,11 @@ impl MapGenerator {
                     }
                 }
 
-                let container_type =  self.map.containers.get(&possible_target).map(|c| c.container_type.clone());
+                let container_type = self
+                    .map
+                    .containers
+                    .get(&possible_target)
+                    .map(|c| c.container_type.clone());
                 match container_type {
                     // Area containers (Floor) should be fine
                     _area => {}
@@ -302,8 +401,8 @@ impl MapGenerator {
         let inside_area = updated_room.get_inside_area();
 
         let mut target = None;
-        for x in inside_area.start_position.x .. inside_area.end_position.x {
-            for y in inside_area.start_position.y .. inside_area.end_position.y {
+        for x in inside_area.start_position.x..inside_area.end_position.x {
+            for y in inside_area.start_position.y..inside_area.end_position.y {
                 let possible_target = Position { x, y };
                 if let Some(ex) = room.get_exit() {
                     if possible_target != ex {
@@ -312,7 +411,11 @@ impl MapGenerator {
                     }
                 }
 
-                let container_type =  self.map.containers.get(&possible_target).map(|c| c.container_type.clone());
+                let container_type = self
+                    .map
+                    .containers
+                    .get(&possible_target)
+                    .map(|c| c.container_type.clone());
                 match container_type {
                     // Area containers (Floor) should be fine
                     _area => {}
@@ -330,8 +433,8 @@ impl MapGenerator {
         }
     }
 
-    fn generate_room(&mut self, room_pos : Position, size: u16) -> Room {
-        let room_area = build_square_area( room_pos, size);
+    fn generate_room(&mut self, room_pos: Position, size: u16) -> Room {
+        let room_area = build_square_area(room_pos, size);
         let mut room = build_room(room_area, Vec::new());
         let mut chosen_sides = Vec::<Side>::new();
         let room_sides = room.get_sides();
@@ -343,11 +446,13 @@ impl MapGenerator {
         let map_sides = map_area.get_sides();
 
         for _x in 0..door_count {
-            let side : Side =  self.rng.sample(StandardUniform);
+            let side: Side = self.rng.sample(StandardUniform);
             if !chosen_sides.contains(&side) {
                 chosen_sides.push(side);
 
-                let side_idx = room_sides.iter().position(|area_side| area_side.side == side);
+                let side_idx = room_sides
+                    .iter()
+                    .position(|area_side| area_side.side == side);
                 let area_side = room_sides.get(side_idx.unwrap() as usize).unwrap();
                 let door_position = area_side.get_mid_point();
 
@@ -369,17 +474,18 @@ impl MapGenerator {
         room
     }
 
-    fn remove_possible_position(&mut self, position : Position) -> Option<Position>{
-        let room_pos_idx = &self.possible_room_positions.iter().position(|pos| *pos == position);
+    fn remove_possible_position(&mut self, position: Position) -> Option<Position> {
+        let room_pos_idx = &self
+            .possible_room_positions
+            .iter()
+            .position(|pos| *pos == position);
         match room_pos_idx {
             Some(idx) => {
                 self.possible_room_positions.remove(*idx);
                 self.taken_positions.push(position);
                 Some(position)
-            },
-            None => {
-                None
             }
+            None => None,
         }
     }
 
@@ -387,31 +493,45 @@ impl MapGenerator {
         let total_area = self.map_area.get_total_area();
         let mut room_area_total = 0;
         let mut remaining_area_total = total_area - room_area_total;
-        let mut total_area_usage_percentage : u16 = 0;
+        let mut total_area_usage_percentage: u16 = 0;
 
-        let mut rooms : Vec<Room> = Vec::new();
+        let mut rooms: Vec<Room> = Vec::new();
         self.find_possible_room_positions();
-        while total_area_usage_percentage < self.room_area_quota_percentage && self.possible_room_positions.len() > 0 {
+        while total_area_usage_percentage < self.room_area_quota_percentage
+            && self.possible_room_positions.len() > 0
+        {
             let random_pos = self.rng.random_range(0..self.possible_room_positions.len());
             let position = *self.possible_room_positions.get(random_pos).unwrap();
 
             // Try each position 2 times with a different size
             for _x in 0..=1 {
-                let size = self.rng.random_range(self.min_room_size..=self.max_room_size);
+                let size = self
+                    .rng
+                    .random_range(self.min_room_size..=self.max_room_size);
                 let potential_area = build_square_area(position, size);
                 let mut position_taken = false;
                 for r in &rooms {
                     let taken_area = r.get_area();
                     if taken_area.intersects_or_touches(potential_area.clone()) {
-                        log::debug!("Cannot fit room area, intersection of proposed Start:{},{}, End:{},{} itersects: {},{}..{},{}",
-                            potential_area.start_position.x, potential_area.start_position.y, potential_area.end_position.x,potential_area.end_position.y,
-                            taken_area.start_position.x, taken_area.start_position.y, taken_area.end_position.x,taken_area.end_position.y);
+                        log::debug!(
+                            "Cannot fit room area, intersection of proposed Start:{},{}, End:{},{} itersects: {},{}..{},{}",
+                            potential_area.start_position.x,
+                            potential_area.start_position.y,
+                            potential_area.end_position.x,
+                            potential_area.end_position.y,
+                            taken_area.start_position.x,
+                            taken_area.start_position.y,
+                            taken_area.end_position.x,
+                            taken_area.end_position.y
+                        );
                         position_taken = true;
                     }
                 }
 
-
-                if self.map_area.can_fit(position, size) && !position_taken && room_area_total < total_area {
+                if self.map_area.can_fit(position, size)
+                    && !position_taken
+                    && room_area_total < total_area
+                {
                     let room = self.generate_room(position, size);
                     let room_positions = room.get_area().get_positions();
                     let room_area = room.get_area().get_total_area();
@@ -427,15 +547,23 @@ impl MapGenerator {
                         remaining_area_total -= room_area_total;
                     }
 
-                    let area_usage_percentage : u16 = (room_area as f32 / total_area as f32 * 100.00 as f32) as u16;
+                    let area_usage_percentage: u16 =
+                        (room_area as f32 / total_area as f32 * 100.00 as f32) as u16;
                     log::info!("Room area usage: {}%", area_usage_percentage);
-                    log::info!("{} potential room positions left", self.possible_room_positions.len());
+                    log::info!(
+                        "{} potential room positions left",
+                        self.possible_room_positions.len()
+                    );
                     total_area_usage_percentage += area_usage_percentage;
                     log::info!("Total room area usage: {}/{}", room_area_total, total_area);
                     log::info!("Total room area usage: {}%", total_area_usage_percentage);
                     break;
                 } else {
-                    log::info!("Cannot fit room of size {} at position: {:?}", size, position);
+                    log::info!(
+                        "Cannot fit room of size {} at position: {:?}",
+                        size,
+                        position
+                    );
                     // Remove the positions regardless
                     let potential_area = build_square_area(position, size);
                     for unusable_pos in &potential_area.get_positions() {
@@ -443,8 +571,6 @@ impl MapGenerator {
                     }
                 }
             }
-
-
         }
         rooms
     }
@@ -452,7 +578,7 @@ impl MapGenerator {
     fn find_possible_room_positions(&mut self) {
         let map_end = self.map_area.end_position;
         // +1/-1 to allow outer boundaries
-        for x in 1..map_end.x - 1  {
+        for x in 1..map_end.x - 1 {
             for y in 1..map_end.y - 1 {
                 let position = Position { x, y };
                 self.possible_room_positions.push(position);
@@ -466,27 +592,40 @@ impl MapGenerator {
         for y in self.map_area.start_position.y..=self.map_area.end_position.y {
             row = Vec::new();
             for x in self.map_area.start_position.x..=self.map_area.end_position.x {
-                log::debug!("New tile at: {}, {}", x,y);
-                row.push( self.tile_library[&TileType::NoTile].clone());
+                log::debug!("New tile at: {}, {}", x, y);
+                row.push(self.tile_library[&TileType::NoTile].clone());
             }
             map_tiles.push(row);
         }
         map_tiles
     }
 
-    fn build_area_containers(&self) ->  HashMap<Position, Container> {
+    fn build_area_containers(&self) -> HashMap<Position, Container> {
         let mut area_containers = HashMap::new();
         for y in self.map_area.start_position.y..=self.map_area.end_position.y {
             for x in self.map_area.start_position.x..=self.map_area.end_position.x {
                 let position = Position { x, y };
                 match self.map.tiles.get_tile(position) {
                     Some(td) => {
-                        if td.tile_type != NoTile && td.tile_type != Wall && td.tile_type != Door && td.tile_type != Entry && td.tile_type != Exit {
-                            log::debug!("New AREA container at: {}, {}", x,y);
-                            let area_container = Container::new(Uuid::new_v4(), "Floor".to_owned(), '$', 0.0, 0, ContainerType::AREA, 999999);
+                        if td.tile_type != NoTile
+                            && td.tile_type != Wall
+                            && td.tile_type != Door
+                            && td.tile_type != Entry
+                            && td.tile_type != Exit
+                        {
+                            log::debug!("New AREA container at: {}, {}", x, y);
+                            let area_container = Container::new(
+                                Uuid::new_v4(),
+                                "Floor".to_owned(),
+                                '$',
+                                0.0,
+                                0,
+                                ContainerType::AREA,
+                                999999,
+                            );
                             area_containers.insert(position, area_container);
                         }
-                    },
+                    }
                     _ => {}
                 }
             }
@@ -546,9 +685,9 @@ impl MapGenerator {
         let map_tiles = self.build_empty_tiles();
         let map = crate::map::Map {
             area: map_area,
-            tiles : Tiles { tiles : map_tiles},
+            tiles: Tiles { tiles: map_tiles },
             rooms: Vec::new(),
-            containers: HashMap::new()
+            containers: HashMap::new(),
         };
         self.map = map;
         log::info!("Generating rooms..");
@@ -556,21 +695,19 @@ impl MapGenerator {
         self.map.rooms = rooms;
         return self.map.clone();
     }
-
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::map::map_generator::build_generator;
-    use crate::map::position::{build_square_area, Area, Position};
-    use crate::map::tile::TileDetails;
     use crate::map::Map;
+    use crate::map::map_generator::build_generator;
+    use crate::map::position::{Area, Position, build_square_area};
+    use crate::map::tile::TileDetails;
     use rand_pcg::Pcg64;
     use rand_seeder::Seeder;
     use tokio::sync::mpsc::unbounded_channel;
 
     async fn build_test_map(rng: &mut Pcg64, map_area: Area) -> Map {
-
         let (tx, _rx) = unbounded_channel();
         let mut generator = build_generator(rng, map_area, tx);
         generator.generate().map.clone()
@@ -621,9 +758,19 @@ mod tests {
         for room in rooms {
             let area = room.get_area();
             let start_pos = area.start_position;
-            assert!(start_pos.x <= 12 && start_pos.y < 12, "Expected room start position < 12 for x,y, but was: {}, {}", start_pos.x, start_pos.y);
+            assert!(
+                start_pos.x <= 12 && start_pos.y < 12,
+                "Expected room start position < 12 for x,y, but was: {}, {}",
+                start_pos.x,
+                start_pos.y
+            );
             let end_pos = area.end_position;
-            assert!(end_pos.x <= 12 && end_pos.y < 12, "Expected room end position < 12 for x,y, but was: {}, {}", end_pos.x, end_pos.y);
+            assert!(
+                end_pos.x <= 12 && end_pos.y < 12,
+                "Expected room end position < 12 for x,y, but was: {}, {}",
+                end_pos.x,
+                end_pos.y
+            );
         }
     }
 
@@ -659,7 +806,11 @@ mod tests {
     }
 
     // Builds Strings using the tile string base and adding the container symbols
-    fn build_container_strings(length: i32, tiles: &Vec<Vec<TileDetails>>, map: &Map) -> Vec<String> {
+    fn build_container_strings(
+        length: i32,
+        tiles: &Vec<Vec<TileDetails>>,
+        map: &Map,
+    ) -> Vec<String> {
         let mut tile_strings: Vec<String> = Vec::new();
         for _i in 0..length {
             tile_strings.push("".to_string())
@@ -673,7 +824,11 @@ mod tests {
                     let container_symbol = c.get_self_item().symbol.character;
                     tile_strings[y as usize].push(container_symbol);
                 } else {
-                    let tile = tiles.get(y as usize).expect("Expected index y to be valid").get(x as usize).expect("Expected a tile to be present.");
+                    let tile = tiles
+                        .get(y as usize)
+                        .expect("Expected index y to be valid")
+                        .get(x as usize)
+                        .expect("Expected a tile to be present.");
                     tile_strings[y as usize].push(tile.symbol.character);
                 }
             }
@@ -710,9 +865,19 @@ mod tests {
         for room in rooms {
             let area = room.get_area();
             let start_pos = area.start_position;
-            assert!(start_pos.x <= 12 && start_pos.y < 12, "Expected room start position < 12 for x,y, but was: {}, {}", start_pos.x, start_pos.y);
+            assert!(
+                start_pos.x <= 12 && start_pos.y < 12,
+                "Expected room start position < 12 for x,y, but was: {}, {}",
+                start_pos.x,
+                start_pos.y
+            );
             let end_pos = area.end_position;
-            assert!(end_pos.x <= 12 && end_pos.y < 12, "Expected room end position < 12 for x,y, but was: {}, {}", end_pos.x, end_pos.y);
+            assert!(
+                end_pos.x <= 12 && end_pos.y < 12,
+                "Expected room end position < 12 for x,y, but was: {}, {}",
+                end_pos.x,
+                end_pos.y
+            );
         }
 
         // AND the tiles should match our expected display pattern
@@ -728,7 +893,7 @@ mod tests {
             "   ####     ".to_string(),
             "            ".to_string(),
             "            ".to_string(),
-            "            ".to_string()
+            "            ".to_string(),
         ];
         let actual_tiles = build_tile_strings(12, &tiles);
         assert_string_vecs(expected_tiles, actual_tiles.clone());
@@ -748,8 +913,11 @@ mod tests {
             "   ####     ".to_string(),
             "            ".to_string(),
             "            ".to_string(),
-            "            ".to_string()
+            "            ".to_string(),
         ];
-        assert_string_vecs(expected_tiles_with_containers, actual_tiles_and_containers.clone());
+        assert_string_vecs(
+            expected_tiles_with_containers,
+            actual_tiles_and_containers.clone(),
+        );
     }
 }

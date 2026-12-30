@@ -3,23 +3,26 @@ use ratatui::layout::Rect;
 use ratatui::style::{Color, Style};
 use ratatui::widgets::StatefulWidget;
 
-use crate::widget::{StatefulWidgetType};
+use crate::widget::StatefulWidgetType;
 
-#[derive(Clone)]
-#[derive(Debug)]
-pub struct BooleanToggleWidget { }
+#[derive(Clone, Debug)]
+pub struct BooleanToggleWidget {}
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct BooleanState {
     pub selected: bool,
-    pub value : bool,
+    pub value: bool,
     length: i8,
-    name: String
+    name: String,
 }
 
 pub fn build_boolean_widget(length: i8, name: String, value: bool) -> StatefulWidgetType {
-    StatefulWidgetType::Boolean( BooleanState { selected: false, value, length, name})
+    StatefulWidgetType::Boolean(BooleanState {
+        selected: false,
+        value,
+        length,
+        name,
+    })
 }
 
 impl BooleanState {
@@ -40,7 +43,12 @@ impl StatefulWidget for BooleanToggleWidget {
 
         let text = format!("{} {}", state.name.clone(), value);
         if state.selected {
-            buf.set_string(area.left(), area.top(), text , Style::default().fg(Color::Red));
+            buf.set_string(
+                area.left(),
+                area.top(),
+                text,
+                Style::default().fg(Color::Red),
+            );
         } else {
             buf.set_string(area.left(), area.top(), text, Style::default());
         }

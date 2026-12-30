@@ -3,7 +3,7 @@ use crate::character::Character;
 #[derive(Default, Debug, Clone)]
 pub struct Characters {
     player: Option<Character>,
-    npcs : Vec<Character>
+    npcs: Vec<Character>,
 }
 
 impl Characters {
@@ -11,10 +11,18 @@ impl Characters {
         Characters { player, npcs }
     }
 
-    pub fn get_player(&self) -> Option<&Character> { self.player.as_ref() }
-    pub fn get_player_mut(&mut self) -> Option<&mut Character> { self.player.as_mut() }
-    pub fn get_npcs(&self) -> &Vec<Character> { &self.npcs }
-    pub fn get_npcs_mut(&mut self) -> &mut Vec<Character> { &mut self.npcs }
+    pub fn get_player(&self) -> Option<&Character> {
+        self.player.as_ref()
+    }
+    pub fn get_player_mut(&mut self) -> Option<&mut Character> {
+        self.player.as_mut()
+    }
+    pub fn get_npcs(&self) -> &Vec<Character> {
+        &self.npcs
+    }
+    pub fn get_npcs_mut(&mut self) -> &mut Vec<Character> {
+        &mut self.npcs
+    }
 
     pub fn set_player(&mut self, player: Character) {
         self.player = Some(player);

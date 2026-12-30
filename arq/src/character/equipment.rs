@@ -17,27 +17,20 @@ pub enum EquipmentSlot {
 }
 
 pub fn all_equipment_slots() -> Vec<EquipmentSlot> {
-    vec![
-        HEAD,
-        TORSO,
-        LEGS,
-        FEET,
-        PRIMARY,
-        SECONDARY,
-    ]
+    vec![HEAD, TORSO, LEGS, FEET, PRIMARY, SECONDARY]
 }
 
 #[derive(Debug, Clone)]
 pub enum WeaponSlot {
     PRIMARY,
-    SECONDARY
+    SECONDARY,
 }
 
 impl WeaponSlot {
     pub fn to_equipment_slot(&self) -> EquipmentSlot {
         match self {
-            WeaponSlot::PRIMARY => { EquipmentSlot::PRIMARY },
-            WeaponSlot::SECONDARY => { EquipmentSlot::SECONDARY }
+            WeaponSlot::PRIMARY => EquipmentSlot::PRIMARY,
+            WeaponSlot::SECONDARY => EquipmentSlot::SECONDARY,
         }
     }
 }
@@ -50,12 +43,12 @@ impl Display for EquipmentSlot {
 
 #[derive(Clone, Debug)]
 pub struct Equipment {
-    slots : HashMap<EquipmentSlot, Option<Item>>
+    slots: HashMap<EquipmentSlot, Option<Item>>,
 }
 
 pub struct EquipmentSlotItem {
-    pub slot : EquipmentSlot,
-    pub item: Option<Item>
+    pub slot: EquipmentSlot,
+    pub item: Option<Item>,
 }
 
 // Slot mapping
@@ -63,20 +56,18 @@ pub fn get_potential_slots(item_type: ItemType) -> Vec<EquipmentSlot> {
     return match item_type {
         ItemType::WEAPON(_w) => {
             vec![PRIMARY, SECONDARY]
-        },
+        }
         ItemType::HEADGEAR => {
             vec![HEAD]
-        },
+        }
         ItemType::TORSO => {
             vec![TORSO]
-        },
+        }
         ItemType::LEGS => {
             vec![LEGS]
         }
-        _ => {
-            Vec::new()
-        }
-    }
+        _ => Vec::new(),
+    };
 }
 
 impl Equipment {
@@ -86,9 +77,7 @@ impl Equipment {
             slots.insert(slot, None);
         }
 
-        Equipment {
-            slots
-        }
+        Equipment { slots }
     }
 
     pub fn is_slot_filled(&self, slot: EquipmentSlot) -> bool {
@@ -96,7 +85,11 @@ impl Equipment {
         slot.is_some_and(|o| o.is_some())
     }
 
-    pub fn equip(&mut self, container_item : Container, slot: EquipmentSlot) -> Result<(), ErrorWrapper> {
+    pub fn equip(
+        &mut self,
+        container_item: Container,
+        slot: EquipmentSlot,
+    ) -> Result<(), ErrorWrapper> {
         return if !self.is_slot_filled(slot.clone()) {
             match container_item.get_container_type() {
                 // Only wrapped items can be equipped
@@ -104,27 +97,30 @@ impl Equipment {
                     let item = container_item.get_self_item().clone();
                     self.slots.insert(slot, Some(item));
                     Ok(())
-                },
-                ct => {
-                    ErrorWrapper::internal_result(format!("Unsupported container_type: {}", ct))
                 }
+                ct => ErrorWrapper::internal_result(format!("Unsupported container_type: {}", ct)),
             }
         } else {
-            ErrorWrapper::internal_result(format!("Cannot equip. Equipment slot: {} is already taken.", slot))
-        }
+            ErrorWrapper::internal_result(format!(
+                "Cannot equip. Equipment slot: {} is already taken.",
+                slot
+            ))
+        };
     }
 
-    pub fn replace(&mut self, container_item : Container, slot: EquipmentSlot) -> Result<(), ErrorWrapper> {
+    pub fn replace(
+        &mut self,
+        container_item: Container,
+        slot: EquipmentSlot,
+    ) -> Result<(), ErrorWrapper> {
         match container_item.get_container_type() {
             // Only wrapped items can be equipped
             ContainerType::ITEM => {
                 let item = container_item.get_self_item().clone();
                 self.slots.insert(slot, Some(item));
                 Ok(())
-            },
-            ct => {
-                ErrorWrapper::internal_result(format!("Unsupported container_type: {}", ct))
             }
+            ct => ErrorWrapper::internal_result(format!("Unsupported container_type: {}", ct)),
         }
     }
 
@@ -139,11 +135,17 @@ impl Equipment {
                 let container = Container::wrap(item);
                 Ok(container)
             } else {
-                ErrorWrapper::internal_result(format!("Cannot un-equip. Equipment slot: {} is empty.", slot))
+                ErrorWrapper::internal_result(format!(
+                    "Cannot un-equip. Equipment slot: {} is empty.",
+                    slot
+                ))
             }
         } else {
-            ErrorWrapper::internal_result(format!("Cannot un-equip. Equipment slot: {} is empty.", slot))
-        }
+            ErrorWrapper::internal_result(format!(
+                "Cannot un-equip. Equipment slot: {} is empty.",
+                slot
+            ))
+        };
     }
 
     pub fn get_slots(&self) -> &HashMap<EquipmentSlot, Option<Item>> {
@@ -151,19 +153,27 @@ impl Equipment {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use uuid::Uuid;
 
     use crate::character::equipment::EquipmentSlot::{HEAD, PRIMARY};
-    use crate::character::equipment::{all_equipment_slots, Equipment, EquipmentSlot};
+    use crate::character::equipment::{Equipment, EquipmentSlot, all_equipment_slots};
     use crate::map::objects::container::{Container, ContainerType};
     use crate::map::objects::items::{Item, ItemForm, MaterialType, Weapon};
     use crate::map::objects::weapon_builder::BladedWeaponType;
 
     fn build_test_weapon() -> Item {
-        Item::weapon(Uuid::new_v4(), "".to_owned(), ItemForm::BLADED(BladedWeaponType::ARMING), MaterialType::STEEL, 'X', 3.0, 50, Weapon { damage: 20 })
+        Item::weapon(
+            Uuid::new_v4(),
+            "".to_owned(),
+            ItemForm::BLADED(BladedWeaponType::ARMING),
+            MaterialType::STEEL,
+            'X',
+            3.0,
+            50,
+            Weapon { damage: 20 },
+        )
     }
 
     #[test]
@@ -183,20 +193,25 @@ mod tests {
         // GIVEN an equipment
         // AND we've equipped an item into the PRIMARY slot
         let mut equipment = Equipment::new();
-        let steel_sword = Container::wrap(Item::weapon(Uuid::new_v4(), "".to_owned(), ItemForm::BLADED(BladedWeaponType::ARMING), MaterialType::STEEL, 'X', 3.0, 50, Weapon { damage: 20 }));
+        let steel_sword = Container::wrap(Item::weapon(
+            Uuid::new_v4(),
+            "".to_owned(),
+            ItemForm::BLADED(BladedWeaponType::ARMING),
+            MaterialType::STEEL,
+            'X',
+            3.0,
+            50,
+            Weapon { damage: 20 },
+        ));
 
         let equip_result = equipment.equip(steel_sword, PRIMARY);
         assert!(equip_result.is_ok());
 
         // AND any given inventory slot
-        for es in all_equipment_slots(){
+        for es in all_equipment_slots() {
             // WHEN we check is_slot_filled
             // THEN we expect only the PRIMARY slot to be filled
-            let expected = if es == PRIMARY {
-                true
-            } else {
-                false
-            };
+            let expected = if es == PRIMARY { true } else { false };
             assert_eq!(expected, equipment.is_slot_filled(es));
         }
     }
@@ -214,7 +229,10 @@ mod tests {
         // THEN we expect a match to our item
         assert!(equip_result.is_ok());
         assert!(equipment.is_slot_filled(EquipmentSlot::PRIMARY));
-        assert_eq!(weapon.get_id(), equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id());
+        assert_eq!(
+            weapon.get_id(),
+            equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id()
+        );
     }
 
     #[test]
@@ -223,13 +241,24 @@ mod tests {
         let mut equipment = Equipment::new();
 
         // AND an OBJECT type container i.e a Bag
-        let wrapped = Container::new(Uuid::new_v4(), "Bag".to_owned(), '$', 5.0, 50, ContainerType::OBJECT, 50);
+        let wrapped = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            '$',
+            5.0,
+            50,
+            ContainerType::OBJECT,
+            50,
+        );
 
         // WHEN we call to equip this
         let equip_result = equipment.equip(wrapped, PRIMARY);
         // THEN we expect an error to return
         assert!(equip_result.is_err());
-        assert_eq!("Unsupported container_type: OBJECT".to_string(), equip_result.err().unwrap().to_string())
+        assert_eq!(
+            "Unsupported container_type: OBJECT".to_string(),
+            equip_result.err().unwrap().to_string()
+        )
     }
 
     #[test]
@@ -243,7 +272,10 @@ mod tests {
         let mut equip_result = equipment.equip(wrapped, PRIMARY);
         assert!(equip_result.is_ok());
         assert!(equipment.is_slot_filled(EquipmentSlot::PRIMARY));
-        assert_eq!(weapon1.get_id(), equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id());
+        assert_eq!(
+            weapon1.get_id(),
+            equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id()
+        );
 
         // WHEN we call to equip another item to this slot
         let _weapon2 = build_test_weapon();
@@ -251,7 +283,10 @@ mod tests {
         equip_result = equipment.equip(wrapped_other, PRIMARY);
         // THEN we expect an error to return
         assert!(equip_result.is_err());
-        assert_eq!("Cannot equip. Equipment slot: PRIMARY is already taken.".to_string(), equip_result.err().unwrap().to_string())
+        assert_eq!(
+            "Cannot equip. Equipment slot: PRIMARY is already taken.".to_string(),
+            equip_result.err().unwrap().to_string()
+        )
     }
 
     #[test]
@@ -265,13 +300,19 @@ mod tests {
         let equip_result = equipment.equip(wrapped.clone(), PRIMARY);
         assert!(equip_result.is_ok());
         assert!(equipment.is_slot_filled(EquipmentSlot::PRIMARY));
-        assert_eq!(weapon.get_id(), equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id());
+        assert_eq!(
+            weapon.get_id(),
+            equipment.get_item(EquipmentSlot::PRIMARY).unwrap().get_id()
+        );
 
         // WHEN we call to unequip this
         let unequip_result = equipment.unequip(PRIMARY);
         // THEN we expect it to succeed and return the original item with a new wrapper Container
         assert!(unequip_result.is_ok());
-        assert_eq!(wrapped.get_self_item().get_id(), unequip_result.unwrap().get_self_item().get_id());
+        assert_eq!(
+            wrapped.get_self_item().get_id(),
+            unequip_result.unwrap().get_self_item().get_id()
+        );
         // AND the slot should be empty now
         assert_eq!(false, equipment.is_slot_filled(PRIMARY))
     }
@@ -284,6 +325,9 @@ mod tests {
         // WHEN we call to unequip a slot
         let unequip_result = equipment.unequip(HEAD);
         assert!(unequip_result.is_err());
-        assert_eq!("Cannot un-equip. Equipment slot: HEAD is empty.".to_string(), unequip_result.err().unwrap().to_string())
+        assert_eq!(
+            "Cannot un-equip. Equipment slot: HEAD is empty.".to_string(),
+            unequip_result.err().unwrap().to_string()
+        )
     }
 }

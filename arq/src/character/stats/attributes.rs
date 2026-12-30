@@ -1,7 +1,13 @@
 use std::fmt::{Debug, Display, Formatter, Result};
 
 #[derive(Copy, PartialEq, Eq, Clone, Debug)]
-pub enum Attribute {Strength, Health, Agility, Intelligence, Stealth}
+pub enum Attribute {
+    Strength,
+    Health,
+    Agility,
+    Intelligence,
+    Stealth,
+}
 
 impl Display for Attribute {
     fn fmt(&self, f: &mut Formatter) -> Result {
@@ -9,20 +15,22 @@ impl Display for Attribute {
     }
 }
 
-#[derive(Copy, Clone, Debug)]
-#[derive(PartialEq, Eq)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct AttributeScore {
     pub attribute: Attribute,
-    pub score: i8
+    pub score: i8,
 }
 
 pub struct AttributeScores {
-    pub scores : Vec<AttributeScore>
+    pub scores: Vec<AttributeScore>,
 }
 
 impl AttributeScore {
     pub fn default(attribute: Attribute) -> AttributeScore {
-        AttributeScore { attribute, score: 0 }
+        AttributeScore {
+            attribute,
+            score: 0,
+        }
     }
 
     pub fn new(attribute: Attribute, score: i8) -> AttributeScore {
@@ -54,11 +62,20 @@ pub fn build_default_attributes() -> Vec<AttributeScore> {
     let mut scores = Vec::new();
     let attributes = all_attributes();
     for attr in attributes {
-        scores.push(AttributeScore { attribute: attr, score: 0 });
+        scores.push(AttributeScore {
+            attribute: attr,
+            score: 0,
+        });
     }
     return scores;
 }
 
 pub fn all_attributes() -> Vec<Attribute> {
-    vec![Attribute::Strength, Attribute::Health, Attribute::Agility, Attribute::Intelligence, Attribute::Stealth]
+    vec![
+        Attribute::Strength,
+        Attribute::Health,
+        Attribute::Agility,
+        Attribute::Intelligence,
+        Attribute::Stealth,
+    ]
 }

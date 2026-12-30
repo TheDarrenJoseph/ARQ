@@ -7,10 +7,8 @@ use crate::map::objects::container::Container;
 use crate::map::tile::TileDetails;
 use crate::terminal::colour_mapper;
 
-#[derive(Clone)]
-#[derive(Debug)]
-pub struct CellBuilder {
-}
+#[derive(Clone, Debug)]
+pub struct CellBuilder {}
 
 impl CellBuilder {
     pub fn from_tile(tile_details: &TileDetails) -> Cell {
@@ -18,7 +16,7 @@ impl CellBuilder {
         let fg = colour_mapper::map_colour(tile_details.symbol.colour);
         let bg = ratatui::style::Color::Black;
         let _modifier = ratatui::style::Modifier::empty();
-        
+
         let mut cell = Cell::default();
         cell.set_symbol(&*symbol);
         cell.set_bg(bg);
@@ -26,7 +24,7 @@ impl CellBuilder {
         cell
     }
 
-    pub fn from_character(character: &Character) -> Cell{
+    pub fn from_character(character: &Character) -> Cell {
         let character_colour = character.get_colour();
         let symbol = character.get_symbol().to_string();
         let fg = colour_mapper::map_colour(character_colour);
@@ -38,7 +36,7 @@ impl CellBuilder {
         cell
     }
 
-    pub fn from_container(container: &Container) -> Cell{
+    pub fn from_container(container: &Container) -> Cell {
         let container_item = container.get_self_item();
         let symbol = container_item.symbol.character.to_string();
         let colour = container_item.symbol.colour;

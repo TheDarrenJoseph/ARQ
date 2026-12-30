@@ -1,11 +1,11 @@
-pub mod game_engine;
-pub mod pathfinding;
-pub mod level;
+pub mod combat;
 pub mod command;
 pub mod container_util;
-pub mod combat;
 pub mod engine_helpers;
 pub mod event;
+pub mod game_engine;
+pub mod level;
+pub mod pathfinding;
 
 pub enum TurnOutcome {
     Nothing,
@@ -13,5 +13,5 @@ pub enum TurnOutcome {
     // Game over choices
     NewGame,
     ExitToMenu,
-    Quit
+    Quit,
 }

@@ -1,15 +1,14 @@
-use crate::character::stats::attributes::{build_default_attributes, AttributeScore};
+use crate::character::stats::attributes::{AttributeScore, build_default_attributes};
 use crate::character::{Class, Race};
 
-#[derive(Clone, Debug)]
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CharacterDetails {
     race: Race,
     class: Class,
     level: i32,
     max_free_attribute_points: i8,
     free_attribute_points: i8,
-    attributes: Vec<AttributeScore>
+    attributes: Vec<AttributeScore>,
 }
 
 impl CharacterDetails {
@@ -60,12 +59,33 @@ impl CharacterDetails {
     pub fn set_attributes(&mut self, attributes: Vec<AttributeScore>) {
         self.attributes = attributes;
     }
-    pub fn new(race: Race, class: Class, level: i32, max_free_attribute_points: i8, free_attribute_points: i8, attributes: Vec<AttributeScore>) -> Self {
-        Self { race, class, level, max_free_attribute_points, free_attribute_points, attributes }
+    pub fn new(
+        race: Race,
+        class: Class,
+        level: i32,
+        max_free_attribute_points: i8,
+        free_attribute_points: i8,
+        attributes: Vec<AttributeScore>,
+    ) -> Self {
+        Self {
+            race,
+            class,
+            level,
+            max_free_attribute_points,
+            free_attribute_points,
+            attributes,
+        }
     }
 }
 
 pub fn build_default_character_details() -> CharacterDetails {
     let attributes = build_default_attributes();
-    return CharacterDetails { race: Race::Human, class: Class::None, level:0, max_free_attribute_points: 6, free_attribute_points: 6, attributes};
+    return CharacterDetails {
+        race: Race::Human,
+        class: Class::None,
+        level: 0,
+        max_free_attribute_points: 6,
+        free_attribute_points: 6,
+        attributes,
+    };
 }

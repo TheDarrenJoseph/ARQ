@@ -1,12 +1,12 @@
 use crate::ErrorWrapper;
-use crate::character::characters::Characters;
 use crate::character::Character;
+use crate::character::characters::Characters;
 use rand_pcg::Pcg64;
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::map::map_generator::{build_generator, MapGenerator};
-use crate::map::position::{build_rectangular_area, Position, Side};
 use crate::map::Map;
+use crate::map::map_generator::{MapGenerator, build_generator};
+use crate::map::position::{Position, Side, build_rectangular_area};
 use crate::progress::MultiStepProgress;
 
 const MAP_SIZE_X: u16 = 80;
@@ -14,34 +14,38 @@ const MAP_SIZE_Y: u16 = 30;
 
 #[derive(Default, Debug, Clone)]
 pub struct Level {
-    pub map : Option<Map>,
-    pub characters : Characters
+    pub map: Option<Map>,
+    pub characters: Characters,
 }
 
 pub struct Levels {
     seed: String,
-    pub rng : Pcg64,
+    pub rng: Pcg64,
     // Implied to always reflect updates to levels
     _current_level: usize,
-    levels : Vec<Level>
+    levels: Vec<Level>,
 }
 
 #[derive(Clone)]
 pub enum LevelChange {
     UP,
     DOWN,
-    NONE
+    NONE,
 }
 
-pub fn init_level_manager(seed: String, rng : Pcg64) -> Levels {
-    Levels { seed, rng, levels: vec![], _current_level: 0}
+pub fn init_level_manager(seed: String, rng: Pcg64) -> Levels {
+    Levels {
+        seed,
+        rng,
+        levels: vec![],
+        _current_level: 0,
+    }
 }
 
 pub enum LevelChangeResult {
     LevelChanged,
-    OutOfDungeon
+    OutOfDungeon,
 }
-
 
 impl Levels {
     pub fn get_seed(&self) -> String {
@@ -79,7 +83,7 @@ impl Levels {
         }
         new_level = Level {
             map,
-            characters: Characters::new(player, Vec::new() )
+            characters: Characters::new(player, Vec::new()),
         };
         self.levels.push(new_level);
     }
@@ -88,7 +92,7 @@ impl Levels {
         match level_change {
             LevelChange::UP => {
                 return false;
-            },
+            }
             LevelChange::DOWN => {
                 if self._current_level < self.levels.len() - 1 {
                     // Existing level
@@ -104,7 +108,11 @@ impl Levels {
         }
     }
 
-    pub(crate) fn change_level(&mut self, level_change: LevelChange, new_map: Option<Map>) -> Result<LevelChangeResult, ErrorWrapper>  {
+    pub(crate) fn change_level(
+        &mut self,
+        level_change: LevelChange,
+        new_map: Option<Map>,
+    ) -> Result<LevelChangeResult, ErrorWrapper> {
         match level_change {
             LevelChange::UP => {
                 if self._current_level > 0 {
@@ -115,7 +123,7 @@ impl Levels {
                 } else {
                     return Ok(LevelChangeResult::OutOfDungeon);
                 }
-            },
+            }
             LevelChange::DOWN => {
                 if self._current_level < self.levels.len() - 1 {
                     let player = self.get_level_mut().characters.remove_player();
@@ -127,9 +135,8 @@ impl Levels {
                     self._current_level += 1;
                 }
                 return Ok(LevelChangeResult::LevelChanged);
-            },
-            _ => {
             }
+            _ => {}
         }
         return Ok(LevelChangeResult::LevelChanged);
     }
@@ -144,33 +151,62 @@ impl Level {
                 }
             }
         } else {
-            Some(self.characters.get_player().unwrap().get_global_position().clone())
-        }
+            Some(
+                self.characters
+                    .get_player()
+                    .unwrap()
+                    .get_global_position()
+                    .clone(),
+            )
+        };
     }
 
     pub(crate) fn get_player_position(&self) -> Option<Position> {
-        Some(self.characters.get_player().unwrap().get_global_position().clone())
+        Some(
+            self.characters
+                .get_player()
+                .unwrap()
+                .get_global_position()
+                .clone(),
+        )
     }
 
     pub fn find_player_side_position(&self, side: Side) -> Option<Position> {
-        let position = self.characters.get_player().unwrap().get_global_position().clone();
+        let position = self
+            .characters
+            .get_player()
+            .unwrap()
+            .get_global_position()
+            .clone();
         let mut side_position = None;
         match side {
             Side::TOP => {
                 if position.y > 0 {
-                    side_position = Some(Position { x: position.x, y: position.y - 1 });
+                    side_position = Some(Position {
+                        x: position.x,
+                        y: position.y - 1,
+                    });
                 }
-            },
+            }
             Side::BOTTOM => {
-                side_position = Some(Position { x: position.x, y: position.y + 1 });
-            },
+                side_position = Some(Position {
+                    x: position.x,
+                    y: position.y + 1,
+                });
+            }
             Side::LEFT => {
                 if position.x > 0 {
-                    side_position = Some(Position { x: position.x - 1, y: position.y });
+                    side_position = Some(Position {
+                        x: position.x - 1,
+                        y: position.y,
+                    });
                 }
-            },
+            }
             Side::RIGHT => {
-                side_position = Some(Position { x: position.x + 1, y: position.y });
+                side_position = Some(Position {
+                    x: position.x + 1,
+                    y: position.y,
+                });
             }
         }
         side_position

@@ -1,16 +1,15 @@
+use rand::Rng;
 use rand::RngExt;
 use rand::distr::{Distribution, StandardUniform};
-use rand::Rng;
 use ratatui::layout::{Rect, Size};
 
 use crate::ui::resolution::Resolution;
 
 #[derive(Copy, Clone, std::cmp::PartialEq, Hash, Debug)]
 pub struct Position {
-    pub x : u16,
-    pub y : u16
+    pub x: u16,
+    pub y: u16,
 }
-
 
 impl Position {
     pub fn new(x: u16, y: u16) -> Position {
@@ -21,58 +20,76 @@ impl Position {
     }
 
     pub fn from_rect(rect: Rect) -> Position {
-        Position { x : rect.x, y: rect.y }
+        Position {
+            x: rect.x,
+            y: rect.y,
+        }
     }
 
     pub fn from_size(size: Size) -> Position {
-        Position { x : size.width, y: size.height }
+        Position {
+            x: size.width,
+            y: size.height,
+        }
     }
 
     pub fn get_neighbors(&self) -> Vec<Position> {
         let mut positions = Vec::new();
         // Left
         if self.x > 0 {
-            positions.push(Position { x: self.x - 1, y: self.y });
+            positions.push(Position {
+                x: self.x - 1,
+                y: self.y,
+            });
         }
         // Right
         if self.x < u16::MAX {
-            positions.push(Position { x: self.x + 1, y: self.y });
+            positions.push(Position {
+                x: self.x + 1,
+                y: self.y,
+            });
         }
         // Top
         if self.y > 0 {
-            positions.push(Position { x: self.x, y: self.y - 1 });
+            positions.push(Position {
+                x: self.x,
+                y: self.y - 1,
+            });
         }
         // Bottom
         if self.y < u16::MAX {
-            positions.push(Position { x: self.x, y: self.y + 1 });
+            positions.push(Position {
+                x: self.x,
+                y: self.y + 1,
+            });
         }
         positions
     }
 
     pub fn describe_neighbor(&self, position: Position) -> String {
-        if position.x == self.x - 1 && position.y == self.y  {
-            return String::from("Left")
+        if position.x == self.x - 1 && position.y == self.y {
+            return String::from("Left");
         }
 
-        if position.x == self.x + 1 && position.y == self.y  {
-            return String::from("Right")
+        if position.x == self.x + 1 && position.y == self.y {
+            return String::from("Right");
         }
 
-        if position.x == self.x  && position.y == self.y - 1  {
-            return String::from("Top")
+        if position.x == self.x && position.y == self.y - 1 {
+            return String::from("Top");
         }
 
-        if position.x == self.x  && position.y == self.y + 1  {
-            return String::from("Bottom")
+        if position.x == self.x && position.y == self.y + 1 {
+            return String::from("Bottom");
         }
 
-        if position.x == self.x  && position.y == self.y  {
-            return String::from("Current")
+        if position.x == self.x && position.y == self.y {
+            return String::from("Current");
         }
 
-        return "Unknown".to_string()
+        return "Unknown".to_string();
     }
-    
+
     pub fn equals(&self, position: Position) -> bool {
         return self.x == position.x && self.y == position.y;
     }
@@ -82,7 +99,7 @@ impl Position {
             self.x == pos.x && self.y == pos.y
         } else {
             false
-        }
+        };
     }
 
     fn calculate_unsigned_offset_value(&self, actual: u16, offset: i32) -> u16 {
@@ -111,15 +128,15 @@ impl Eq for Position {}
 
 #[derive(Copy, Clone, std::cmp::PartialEq, Debug)]
 pub struct Area {
-    pub start_position : Position,
-    pub end_position : Position,
+    pub start_position: Position,
+    pub end_position: Position,
     pub width: u16,
-    pub height: u16
+    pub height: u16,
 }
 
 impl Area {
     pub const fn new(start_position: Position, width: u16, height: u16) -> Area {
-        build_rectangular_area(start_position, width,height)
+        build_rectangular_area(start_position, width, height)
     }
 
     pub const fn from_resolution(resolution: Resolution) -> Area {
@@ -127,11 +144,16 @@ impl Area {
     }
 
     pub fn from_rect(rect: Rect) -> Area {
-        build_rectangular_area(Position::from_rect(rect), rect.width,rect.height)
+        build_rectangular_area(Position::from_rect(rect), rect.width, rect.height)
     }
 
     pub fn to_rect(&self) -> Rect {
-        Rect { x: self.start_position.x, y: self.start_position.y, width: self.width, height: self.height }
+        Rect {
+            x: self.start_position.x,
+            y: self.start_position.y,
+            width: self.width,
+            height: self.height,
+        }
     }
 
     pub fn get_position(&self, x: u16, y: u16) -> Position {
@@ -166,7 +188,6 @@ impl Area {
     }
 
     pub fn intersects(&self, area: Area) -> bool {
-
         let start_x = self.start_position.x;
         let start_y = self.start_position.y;
         let end_x = self.end_position.x;
@@ -184,31 +205,55 @@ impl Area {
         let area_start_y_intersect = area_start_y >= start_y && area_start_y <= end_y;
         let area_end_y_intersect = area_end_y >= start_y && area_end_y <= end_y;
 
-        let intersects = (area_start_x_intersect || area_end_x_intersect) && (area_start_y_intersect || area_end_y_intersect);
+        let intersects = (area_start_x_intersect || area_end_x_intersect)
+            && (area_start_y_intersect || area_end_y_intersect);
         intersects
     }
 
-
     pub fn intersects_or_touches(&self, area: Area) -> bool {
         // Adjust boundaries to allow 1 place above or below each range
-        let start_x = if self.start_position.x > 0 { self.start_position.x - 1 } else { self.start_position.x };
-        let start_y = if self.start_position.y > 0 {  self.start_position.y - 1 } else {  self.start_position.y };
-        let end_x = if self.end_position.x < u16::MAX { self.end_position.x + 1 } else { self.end_position.x };
-        let end_y = if self.end_position.y < u16::MAX { self.end_position.y + 1 } else { self.end_position.y };
+        let start_x = if self.start_position.x > 0 {
+            self.start_position.x - 1
+        } else {
+            self.start_position.x
+        };
+        let start_y = if self.start_position.y > 0 {
+            self.start_position.y - 1
+        } else {
+            self.start_position.y
+        };
+        let end_x = if self.end_position.x < u16::MAX {
+            self.end_position.x + 1
+        } else {
+            self.end_position.x
+        };
+        let end_y = if self.end_position.y < u16::MAX {
+            self.end_position.y + 1
+        } else {
+            self.end_position.y
+        };
 
         // Cast to signed and get absolute value to find the diff
         let size_x = (start_x as i32 - end_x as i32).abs() as u16;
         let size_y = (start_y as i32 - end_y as i32).abs() as u16;
 
-        let start_position = Position { x: start_x, y: start_y };
-        let end_position = Position { x: end_x, y: end_y};
+        let start_position = Position {
+            x: start_x,
+            y: start_y,
+        };
+        let end_position = Position { x: end_x, y: end_y };
 
-        let self_adjusted_area = Area { start_position, end_position, width: size_x, height: size_y };
+        let self_adjusted_area = Area {
+            start_position,
+            end_position,
+            width: size_x,
+            height: size_y,
+        };
         self_adjusted_area.intersects(area)
     }
 
     pub fn contains_position(&self, position: Position) -> bool {
-        let x= position.x;
+        let x = position.x;
         let y = position.y;
 
         let lower_x_bound = x >= self.start_position.x;
@@ -233,7 +278,7 @@ impl Area {
             return false;
         }
 
-        let x= position.x;
+        let x = position.x;
         let y = position.y;
         let in_bounds = self.contains_position(position);
         if in_bounds && size <= self.width && size <= self.height {
@@ -252,8 +297,8 @@ impl Area {
         let mut positions = Vec::new();
         let start_pos = self.start_position;
         let end_pos = self.end_position;
-        for x in start_pos.x..end_pos.x+1  {
-            for y in start_pos.y..end_pos.y+1 {
+        for x in start_pos.x..end_pos.x + 1 {
+            for y in start_pos.y..end_pos.y + 1 {
                 positions.push(Position { x, y });
             }
         }
@@ -263,7 +308,6 @@ impl Area {
     pub fn get_description(&self) -> String {
         format!("{}x{}", self.width, self.height)
     }
-
 }
 
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -271,7 +315,7 @@ pub enum Side {
     LEFT,
     RIGHT,
     TOP,
-    BOTTOM
+    BOTTOM,
 }
 
 impl Distribution<Side> for StandardUniform {
@@ -289,33 +333,37 @@ impl Distribution<Side> for StandardUniform {
 #[derive(Copy, Clone)]
 pub struct AreaSide {
     pub area: Area,
-    pub side : Side
+    pub side: Side,
 }
 
 impl AreaSide {
     pub fn get_mid_point(&self) -> Position {
-       match self.side {
-           Side::LEFT => {
-               Position { x: self.area.start_position.x, y: self.area.start_position.y + (self.area.height - 1) / 2 }
-           },
-           Side::RIGHT => {
-               Position { x: self.area.end_position.x, y: self.area.start_position.y + (self.area.height - 1) / 2 }
-           },
-           Side::TOP => {
-               Position { x: self.area.start_position.x + (self.area.width - 1) / 2, y: self.area.start_position.y}
-           },
-           Side::BOTTOM => {
-               Position { x: self.area.start_position.x + (self.area.width - 1) / 2, y: self.area.end_position.y }
-           }
-       }
+        match self.side {
+            Side::LEFT => Position {
+                x: self.area.start_position.x,
+                y: self.area.start_position.y + (self.area.height - 1) / 2,
+            },
+            Side::RIGHT => Position {
+                x: self.area.end_position.x,
+                y: self.area.start_position.y + (self.area.height - 1) / 2,
+            },
+            Side::TOP => Position {
+                x: self.area.start_position.x + (self.area.width - 1) / 2,
+                y: self.area.start_position.y,
+            },
+            Side::BOTTOM => Position {
+                x: self.area.start_position.x + (self.area.width - 1) / 2,
+                y: self.area.end_position.y,
+            },
+        }
     }
 }
 
 pub fn all_sides() -> [Side; 4] {
-    [Side::LEFT,Side::RIGHT,Side::TOP,Side::BOTTOM]
+    [Side::LEFT, Side::RIGHT, Side::TOP, Side::BOTTOM]
 }
 
-pub fn build_line(start_position : Position, size: u16, side: Side) -> AreaSide {
+pub fn build_line(start_position: Position, size: u16, side: Side) -> AreaSide {
     let start_x = start_position.x;
     let start_y = start_position.y;
 
@@ -326,68 +374,102 @@ pub fn build_line(start_position : Position, size: u16, side: Side) -> AreaSide 
     let size_y;
     match side {
         Side::LEFT => {
-            start_position = Position { x : start_x, y: start_y};
-            end_position = Position { x : start_x, y: start_y + zero_indexed_size};
+            start_position = Position {
+                x: start_x,
+                y: start_y,
+            };
+            end_position = Position {
+                x: start_x,
+                y: start_y + zero_indexed_size,
+            };
             size_x = 1;
             size_y = size;
-        },
+        }
         Side::RIGHT => {
-            start_position = Position { x : start_x + zero_indexed_size, y: start_y};
-            end_position = Position { x : start_x + zero_indexed_size, y: start_y + zero_indexed_size};
+            start_position = Position {
+                x: start_x + zero_indexed_size,
+                y: start_y,
+            };
+            end_position = Position {
+                x: start_x + zero_indexed_size,
+                y: start_y + zero_indexed_size,
+            };
             size_x = 1;
             size_y = size;
-        },
+        }
         Side::TOP => {
-            start_position = Position { x : start_x, y: start_y};
-            end_position = Position { x : start_x + zero_indexed_size, y: start_y};
+            start_position = Position {
+                x: start_x,
+                y: start_y,
+            };
+            end_position = Position {
+                x: start_x + zero_indexed_size,
+                y: start_y,
+            };
             size_x = size;
             size_y = 1;
-        },
+        }
         Side::BOTTOM => {
-            start_position = Position { x : start_x, y: start_y + zero_indexed_size};
-            end_position = Position { x : start_x + zero_indexed_size, y: start_y + zero_indexed_size};
+            start_position = Position {
+                x: start_x,
+                y: start_y + zero_indexed_size,
+            };
+            end_position = Position {
+                x: start_x + zero_indexed_size,
+                y: start_y + zero_indexed_size,
+            };
             size_x = size;
             size_y = 1;
         }
     }
-    let area = Area { start_position, end_position, width: size_x, height: size_y };
+    let area = Area {
+        start_position,
+        end_position,
+        width: size_x,
+        height: size_y,
+    };
     AreaSide { area, side }
 }
 
-pub const fn build_square_area(start_position : Position, size: u16) -> Area {
+pub const fn build_square_area(start_position: Position, size: u16) -> Area {
     let start_x = start_position.x;
     let start_y = start_position.y;
-    let end_position = Position { x : start_x + (size - 1), y: start_y + (size - 1)};
-    Area { start_position, end_position, width: size, height: size }
+    let end_position = Position {
+        x: start_x + (size - 1),
+        y: start_y + (size - 1),
+    };
+    Area {
+        start_position,
+        end_position,
+        width: size,
+        height: size,
+    }
 }
 
-pub const fn build_rectangular_area(start_position : Position, size_x: u16, size_y: u16) -> Area {
+pub const fn build_rectangular_area(start_position: Position, size_x: u16, size_y: u16) -> Area {
     let start_x = start_position.x;
     let start_y = start_position.y;
 
     // Handle 0 sizing
-    let end_x = if size_x > 0 {
-        start_x + size_x - 1
-    } else {
-        0
-    };
+    let end_x = if size_x > 0 { start_x + size_x - 1 } else { 0 };
 
     // Handle 0 sizing
-    let end_y = if size_y > 0 {
-        start_y + size_y - 1
-    } else {
-        0
-    };
+    let end_y = if size_y > 0 { start_y + size_y - 1 } else { 0 };
 
-    let end_position = Position{x: end_x, y: end_y};
-    Area { start_position, end_position, width: size_x, height: size_y }
+    let end_position = Position { x: end_x, y: end_y };
+    Area {
+        start_position,
+        end_position,
+        width: size_x,
+        height: size_y,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use ratatui::layout::Rect;
 
-    use crate::map::position::{build_rectangular_area, build_square_area, Area, Position, Side};
+    use crate::map::position::{Area, Position, Side, build_rectangular_area, build_square_area};
 
     #[test]
     fn test_get_neighbors_top_left() {
@@ -397,10 +479,9 @@ mod tests {
         let neighbors = start_pos.get_neighbors();
         // THEN we expect 2 positions to return. The right-hand and the below neighbor
         assert_eq!(2, neighbors.len());
-        assert_eq!(Position{x: 1, y: 0}, *neighbors.get(0).unwrap());
-        assert_eq!(Position{x: 0, y: 1}, *neighbors.get(1).unwrap());
+        assert_eq!(Position { x: 1, y: 0 }, *neighbors.get(0).unwrap());
+        assert_eq!(Position { x: 0, y: 1 }, *neighbors.get(1).unwrap());
     }
-
 
     #[test]
     fn test_get_neighbors_top_right() {
@@ -410,8 +491,14 @@ mod tests {
         let neighbors = start_pos.get_neighbors();
         // THEN we expect 2 positions to return. The left-hand and the below neighbor
         assert_eq!(2, neighbors.len());
-        assert_eq!(Position{x: u16::MAX - 1, y: 0}, *neighbors.get(0).unwrap());
-        assert_eq!(Position{x: u16::MAX, y: 1}, *neighbors.get(1).unwrap());
+        assert_eq!(
+            Position {
+                x: u16::MAX - 1,
+                y: 0
+            },
+            *neighbors.get(0).unwrap()
+        );
+        assert_eq!(Position { x: u16::MAX, y: 1 }, *neighbors.get(1).unwrap());
     }
 
     #[test]
@@ -422,35 +509,82 @@ mod tests {
         let neighbors = start_pos.get_neighbors();
         // THEN we expect 2 positions to return. The right-hand and the above neighbor
         assert_eq!(2, neighbors.len());
-        assert_eq!(Position{x: 1, y: u16::MAX }, *neighbors.get(0).unwrap());
-        assert_eq!(Position{x: 0, y: u16::MAX - 1 }, *neighbors.get(1).unwrap());
+        assert_eq!(Position { x: 1, y: u16::MAX }, *neighbors.get(0).unwrap());
+        assert_eq!(
+            Position {
+                x: 0,
+                y: u16::MAX - 1
+            },
+            *neighbors.get(1).unwrap()
+        );
     }
 
     #[test]
     fn test_get_neighbors_bottom_right() {
         // GIVEN a position in the bottom right corner
-        let start_pos = Position { x: u16::MAX, y: u16::MAX };
+        let start_pos = Position {
+            x: u16::MAX,
+            y: u16::MAX,
+        };
         // WHEN we call to get it's neighbors
         let neighbors = start_pos.get_neighbors();
         // THEN we expect 2 positions to return. The left-hand and the above neighbor
         assert_eq!(2, neighbors.len());
-        assert_eq!(Position{x: u16::MAX - 1, y: u16::MAX }, *neighbors.get(0).unwrap());
-        assert_eq!(Position{x: u16::MAX, y: u16::MAX - 1 }, *neighbors.get(1).unwrap());
+        assert_eq!(
+            Position {
+                x: u16::MAX - 1,
+                y: u16::MAX
+            },
+            *neighbors.get(0).unwrap()
+        );
+        assert_eq!(
+            Position {
+                x: u16::MAX,
+                y: u16::MAX - 1
+            },
+            *neighbors.get(1).unwrap()
+        );
     }
-
 
     #[test]
     fn test_get_neighbors_mid_point() {
         // GIVEN a position in the center of the possible range
-        let start_pos = Position { x: u16::MAX/2, y: u16::MAX/2 };
+        let start_pos = Position {
+            x: u16::MAX / 2,
+            y: u16::MAX / 2,
+        };
         // WHEN we call to get it's neighbors
         let neighbors = start_pos.get_neighbors();
         // THEN we expect 4 positions to return. The left-hand, right, above, and below neighbor
         assert_eq!(4, neighbors.len());
-        assert_eq!(Position{x: u16::MAX/2 - 1, y: u16::MAX/2 }, *neighbors.get(0).unwrap());
-        assert_eq!(Position{x: u16::MAX/2 + 1, y: u16::MAX/2 }, *neighbors.get(1).unwrap());
-        assert_eq!(Position{x: u16::MAX/2, y: u16::MAX/2 - 1 }, *neighbors.get(2).unwrap());
-        assert_eq!(Position{x: u16::MAX/2, y: u16::MAX/2 + 1  }, *neighbors.get(3).unwrap());
+        assert_eq!(
+            Position {
+                x: u16::MAX / 2 - 1,
+                y: u16::MAX / 2
+            },
+            *neighbors.get(0).unwrap()
+        );
+        assert_eq!(
+            Position {
+                x: u16::MAX / 2 + 1,
+                y: u16::MAX / 2
+            },
+            *neighbors.get(1).unwrap()
+        );
+        assert_eq!(
+            Position {
+                x: u16::MAX / 2,
+                y: u16::MAX / 2 - 1
+            },
+            *neighbors.get(2).unwrap()
+        );
+        assert_eq!(
+            Position {
+                x: u16::MAX / 2,
+                y: u16::MAX / 2 + 1
+            },
+            *neighbors.get(3).unwrap()
+        );
     }
 
     #[test]
@@ -482,7 +616,7 @@ mod tests {
         // Given a Position starting at 0,0
         let start_pos = Position { x: 0, y: 0 };
         // And it's zero sized
-        let area = build_rectangular_area(start_pos, 0,0);
+        let area = build_rectangular_area(start_pos, 0, 0);
         // THEN we expect everything to be 0
         assert_eq!(0, area.width);
         assert_eq!(0, area.height);
@@ -528,29 +662,29 @@ mod tests {
 
         // THEN we expect it to equal width (x) * height (y) / 4x4
         assert_eq!(16, positions.len());
-       // First column
-        assert_eq!(Position { x: 0, y: 0}, *positions.get(0).unwrap());
-        assert_eq!(Position { x: 0, y: 1}, *positions.get(1).unwrap());
-        assert_eq!(Position { x: 0, y: 2}, *positions.get(2).unwrap());
-        assert_eq!(Position { x: 0, y: 3}, *positions.get(3).unwrap());
+        // First column
+        assert_eq!(Position { x: 0, y: 0 }, *positions.get(0).unwrap());
+        assert_eq!(Position { x: 0, y: 1 }, *positions.get(1).unwrap());
+        assert_eq!(Position { x: 0, y: 2 }, *positions.get(2).unwrap());
+        assert_eq!(Position { x: 0, y: 3 }, *positions.get(3).unwrap());
 
         // Second column
-        assert_eq!(Position { x: 1, y: 0}, *positions.get(4).unwrap());
-        assert_eq!(Position { x: 1, y: 1}, *positions.get(5).unwrap());
-        assert_eq!(Position { x: 1, y: 2}, *positions.get(6).unwrap());
-        assert_eq!(Position { x: 1, y: 3}, *positions.get(7).unwrap());
+        assert_eq!(Position { x: 1, y: 0 }, *positions.get(4).unwrap());
+        assert_eq!(Position { x: 1, y: 1 }, *positions.get(5).unwrap());
+        assert_eq!(Position { x: 1, y: 2 }, *positions.get(6).unwrap());
+        assert_eq!(Position { x: 1, y: 3 }, *positions.get(7).unwrap());
 
         // Third column
-        assert_eq!(Position { x: 2, y: 0}, *positions.get(8).unwrap());
-        assert_eq!(Position { x: 2, y: 1}, *positions.get(9).unwrap());
-        assert_eq!(Position { x: 2, y: 2}, *positions.get(10).unwrap());
-        assert_eq!(Position { x: 2, y: 3}, *positions.get(11).unwrap());
+        assert_eq!(Position { x: 2, y: 0 }, *positions.get(8).unwrap());
+        assert_eq!(Position { x: 2, y: 1 }, *positions.get(9).unwrap());
+        assert_eq!(Position { x: 2, y: 2 }, *positions.get(10).unwrap());
+        assert_eq!(Position { x: 2, y: 3 }, *positions.get(11).unwrap());
 
         // Fourth column
-        assert_eq!(Position { x: 3, y: 0}, *positions.get(12).unwrap());
-        assert_eq!(Position { x: 3, y: 1}, *positions.get(13).unwrap());
-        assert_eq!(Position { x: 3, y: 2}, *positions.get(14).unwrap());
-        assert_eq!(Position { x: 3, y: 3}, *positions.get(15).unwrap());
+        assert_eq!(Position { x: 3, y: 0 }, *positions.get(12).unwrap());
+        assert_eq!(Position { x: 3, y: 1 }, *positions.get(13).unwrap());
+        assert_eq!(Position { x: 3, y: 2 }, *positions.get(14).unwrap());
+        assert_eq!(Position { x: 3, y: 3 }, *positions.get(15).unwrap());
     }
 
     #[test]
@@ -571,28 +705,28 @@ mod tests {
         // THEN we expect it to equal width (x) * height (y) / 4x4
         assert_eq!(16, positions.len());
         // First column
-        assert_eq!(Position { x: 4, y: 4}, *positions.get(0).unwrap());
-        assert_eq!(Position { x: 4, y: 5}, *positions.get(1).unwrap());
-        assert_eq!(Position { x: 4, y: 6}, *positions.get(2).unwrap());
-        assert_eq!(Position { x: 4, y: 7}, *positions.get(3).unwrap());
+        assert_eq!(Position { x: 4, y: 4 }, *positions.get(0).unwrap());
+        assert_eq!(Position { x: 4, y: 5 }, *positions.get(1).unwrap());
+        assert_eq!(Position { x: 4, y: 6 }, *positions.get(2).unwrap());
+        assert_eq!(Position { x: 4, y: 7 }, *positions.get(3).unwrap());
 
         // Second column
-        assert_eq!(Position { x: 5, y: 4}, *positions.get(4).unwrap());
-        assert_eq!(Position { x: 5, y: 5}, *positions.get(5).unwrap());
-        assert_eq!(Position { x: 5, y: 6}, *positions.get(6).unwrap());
-        assert_eq!(Position { x: 5, y: 7}, *positions.get(7).unwrap());
+        assert_eq!(Position { x: 5, y: 4 }, *positions.get(4).unwrap());
+        assert_eq!(Position { x: 5, y: 5 }, *positions.get(5).unwrap());
+        assert_eq!(Position { x: 5, y: 6 }, *positions.get(6).unwrap());
+        assert_eq!(Position { x: 5, y: 7 }, *positions.get(7).unwrap());
 
         // Third column
-        assert_eq!(Position { x: 6, y: 4}, *positions.get(8).unwrap());
-        assert_eq!(Position { x: 6, y: 5}, *positions.get(9).unwrap());
-        assert_eq!(Position { x: 6, y: 6}, *positions.get(10).unwrap());
-        assert_eq!(Position { x: 6, y: 7}, *positions.get(11).unwrap());
+        assert_eq!(Position { x: 6, y: 4 }, *positions.get(8).unwrap());
+        assert_eq!(Position { x: 6, y: 5 }, *positions.get(9).unwrap());
+        assert_eq!(Position { x: 6, y: 6 }, *positions.get(10).unwrap());
+        assert_eq!(Position { x: 6, y: 7 }, *positions.get(11).unwrap());
 
         // Fourth column
-        assert_eq!(Position { x: 7, y: 4}, *positions.get(12).unwrap());
-        assert_eq!(Position { x: 7, y: 5}, *positions.get(13).unwrap());
-        assert_eq!(Position { x: 7, y: 6}, *positions.get(14).unwrap());
-        assert_eq!(Position { x: 7, y: 7}, *positions.get(15).unwrap());
+        assert_eq!(Position { x: 7, y: 4 }, *positions.get(12).unwrap());
+        assert_eq!(Position { x: 7, y: 5 }, *positions.get(13).unwrap());
+        assert_eq!(Position { x: 7, y: 6 }, *positions.get(14).unwrap());
+        assert_eq!(Position { x: 7, y: 7 }, *positions.get(15).unwrap());
     }
 
     #[test]
@@ -840,7 +974,7 @@ mod tests {
 
     #[test]
     fn test_get_sides() {
-        let start_position = Position { x: 0, y: 0};
+        let start_position = Position { x: 0, y: 0 };
         let area = build_square_area(start_position, 3);
         let sides = area.get_sides();
 
@@ -878,7 +1012,7 @@ mod tests {
     #[test]
     fn test_offset_positive() {
         // GIVEN an initial position
-        let mut position = Position { x: 3, y: 3};
+        let mut position = Position { x: 3, y: 3 };
 
         // WHEN we try to offset by +1
         position = position.offset(1, 1);
@@ -890,7 +1024,7 @@ mod tests {
     #[test]
     fn test_offset_negative() {
         // GIVEN an initial position
-        let mut position = Position { x: 3, y: 3};
+        let mut position = Position { x: 3, y: 3 };
 
         // WHEN we try to offset by -1
         position = position.offset(-1, -1);
@@ -902,7 +1036,7 @@ mod tests {
     #[test]
     fn test_offset_negative_lower_bound() {
         // GIVEN an initial position
-        let mut position = Position { x: 3, y: 3};
+        let mut position = Position { x: 3, y: 3 };
 
         // WHEN we try to offset by -4 (taking us below 0)
         position = position.offset(-4, -4);
@@ -913,7 +1047,7 @@ mod tests {
 
     #[test]
     fn test_area_new() {
-        let start_position = Position::new(0,0);
+        let start_position = Position::new(0, 0);
         const SIZE: u16 = 3;
         let area = Area::new(start_position, SIZE, SIZE);
         assert_eq!(0, area.start_position.x);
@@ -927,7 +1061,7 @@ mod tests {
     #[test]
     fn from_rect() {
         // GIVEN a Rectangle starting at Pos x:1, y:1 and of size 3x3
-        let rect = Rect::new(1,1,3,3);
+        let rect = Rect::new(1, 1, 3, 3);
 
         // WHEN we call to build an area from this
         let area = Area::from_rect(rect);

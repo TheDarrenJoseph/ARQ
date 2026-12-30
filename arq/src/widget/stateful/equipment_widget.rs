@@ -1,23 +1,23 @@
-use ratatui::prelude::Widget;
-use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
-use ratatui::prelude::StatefulWidget;
-use ratatui::widgets::{Block, Borders};
-use crossterm::event::{Event, KeyCode};
 use crate::character::equipment::{Equipment, EquipmentSlotItem};
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::UIEvent;
 use crate::ui::ui_areas::UIArea;
-use crate::widget::stateful::dropdown_widget::{DropdownInputState, DropdownInputWidget, DropdownOption};
+use crate::widget::stateful::dropdown_widget::{
+    DropdownInputState, DropdownInputWidget, DropdownOption,
+};
+use crossterm::event::{Event, KeyCode};
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
+use ratatui::prelude::StatefulWidget;
+use ratatui::prelude::Widget;
+use ratatui::widgets::{Block, Borders};
 
 #[derive(Debug, Clone)]
-pub struct EquipmentWidget {
-}
+pub struct EquipmentWidget {}
 
 impl EquipmentWidget {
     pub(crate) fn new() -> EquipmentWidget {
-        EquipmentWidget {
-        }
+        EquipmentWidget {}
     }
 }
 
@@ -25,7 +25,7 @@ impl EquipmentWidget {
 pub struct EquipmentWidgetData {
     pub main_ui_area: UIArea,
     pub selected_index: usize,
-    pub equipment: Equipment
+    pub equipment: Equipment,
 }
 
 impl EquipmentWidgetData {
@@ -33,7 +33,7 @@ impl EquipmentWidgetData {
         EquipmentWidgetData {
             main_ui_area: main_ui_area,
             selected_index: 0,
-            equipment
+            equipment,
         }
     }
 
@@ -51,7 +51,6 @@ impl EquipmentWidgetData {
     }
 }
 
-
 impl UIEventHandler for EquipmentWidgetData {
     async fn handle_event(&mut self, event: UIEvent) {
         log::debug!("[container_widget] Handling event: {:?}", event.name());
@@ -64,29 +63,26 @@ impl UIEventHandler for EquipmentWidgetData {
                             // These may move into some bindings in future to make them dynamic instead of hardcoded
                             KeyCode::Up => {
                                 self.move_selection_up();
-                            },
+                            }
                             KeyCode::Down => {
                                 self.move_selection_down();
-                            },
+                            }
                             _ => {}
                         }
-                    },
+                    }
                     _ => {}
                 }
-            },
+            }
             _ => {}
         }
     }
 }
 
-
 impl StatefulWidget for EquipmentWidget {
     type State = EquipmentWidgetData;
 
     fn render(self, area: Rect, buf: &mut Buffer, data: &mut Self::State) {
-        let window_block = Block::default()
-            .borders(Borders::ALL)
-            .title("Equipment");
+        let window_block = Block::default().borders(Borders::ALL).title("Equipment");
 
         window_block.render(area, buf);
 
@@ -94,7 +90,7 @@ impl StatefulWidget for EquipmentWidget {
         for equipment in data.equipment.get_slots() {
             let slot_item = EquipmentSlotItem {
                 slot: equipment.0.clone(),
-                item: equipment.1.clone()
+                item: equipment.1.clone(),
             };
             let dropdown_option = DropdownOption::new(slot_item);
             let dropdown = DropdownInputState::new(dropdown_option);
@@ -104,15 +100,18 @@ impl StatefulWidget for EquipmentWidget {
             let dropdown_start_y = area.y + 2 + dropdown_index;
             let dropdown_width = area.width - 1;
             let dropdown_height = area.height - 2 + dropdown_index;
-            let dropdown_area = Rect::new(dropdown_start_x, dropdown_start_y, dropdown_width, dropdown_height);
-            DropdownInputWidget{}.render(dropdown_area, buf, &mut dropdown_state);
+            let dropdown_area = Rect::new(
+                dropdown_start_x,
+                dropdown_start_y,
+                dropdown_width,
+                dropdown_height,
+            );
+            DropdownInputWidget {}.render(dropdown_area, buf, &mut dropdown_state);
 
             dropdown_index += 1;
         }
-
     }
 }
-
 
 // TODO convert old framehandler tests???
 // #[cfg(test)]

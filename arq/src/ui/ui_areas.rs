@@ -3,7 +3,7 @@ use std::io::{Error, ErrorKind};
 
 use ratatui::layout::Rect;
 
-use crate::map::position::{build_rectangular_area, Area, Position};
+use crate::map::position::{Area, Position, build_rectangular_area};
 
 // Total represents the entire available area
 pub const UI_AREA_NAME_TOTAL: &str = "total";
@@ -17,19 +17,18 @@ pub const UI_AREA_NAME_CONSOLE: &str = "console";
 // For the combat, the window is split into 'main', 'console', and 'minimap'
 pub const UI_AREA_NAME_MINIMAP: &str = "minimap";
 
-
 /*
- UIArea entries keyed by ID for easy reference
- */
+UIArea entries keyed by ID for easy reference
+*/
 #[derive(Clone, Debug)]
 pub struct UIAreas {
-    areas: HashMap<String, UIArea>
+    areas: HashMap<String, UIArea>,
 }
 
 #[derive(Clone, Debug)]
 pub struct UIArea {
-    pub name : String,
-    pub area: Area
+    pub name: String,
+    pub area: Area,
 }
 
 impl UIArea {
@@ -39,7 +38,6 @@ impl UIArea {
 }
 
 impl UIAreas {
-
     pub const fn new(areas: HashMap<String, UIArea>) -> UIAreas {
         UIAreas { areas }
     }
@@ -59,25 +57,34 @@ impl UIAreas {
 }
 
 /*
- An area with a 1 character wide border on the outer area
- Inner area is the area inside this border
- */
-#[derive(Clone)]
-#[derive(Debug)]
+An area with a 1 character wide border on the outer area
+Inner area is the area inside this border
+*/
+#[derive(Clone, Debug)]
 pub struct BorderedArea {
     pub outer: Area,
-    pub inner: Area
+    pub inner: Area,
 }
 
 impl BorderedArea {
-    pub fn new(start_position: Position, width: u16, height: u16) -> Result<BorderedArea, std::io::Error> {
+    pub fn new(
+        start_position: Position,
+        width: u16,
+        height: u16,
+    ) -> Result<BorderedArea, std::io::Error> {
         if width > 2 && height > 2 {
             let outer_area = build_rectangular_area(start_position, width, height);
-            let inner_start_position = Position::new(start_position.x +1, start_position.y +1);
+            let inner_start_position = Position::new(start_position.x + 1, start_position.y + 1);
             let inner_area = build_rectangular_area(inner_start_position, width - 2, height - 2);
-            Ok(BorderedArea { outer: outer_area, inner: inner_area })
+            Ok(BorderedArea {
+                outer: outer_area,
+                inner: inner_area,
+            })
         } else {
-            Err(Error::new(ErrorKind::Other, String::from("Cannot build a bordered area for anything less than a 3x3 area")))
+            Err(Error::new(
+                ErrorKind::Other,
+                String::from("Cannot build a bordered area for anything less than a 3x3 area"),
+            ))
         }
     }
 
@@ -97,7 +104,7 @@ mod bordered_area_tests {
 
     #[test]
     fn test_bordered_area_new() {
-        let start_position = Position::new(0,0);
+        let start_position = Position::new(0, 0);
         const SIZE: u16 = 3;
         let result = BorderedArea::new(start_position, SIZE, SIZE).unwrap();
 
@@ -118,4 +125,3 @@ mod bordered_area_tests {
         assert_eq!(1, inner_area.end_position.y);
     }
 }
-

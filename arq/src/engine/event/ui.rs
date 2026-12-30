@@ -28,9 +28,9 @@ use crate::engine::combat::CombatTurnChoiceEventType;
 use crate::engine::event::container::OpenedContainerEventData;
 use crate::engine::event::container::OpenedContainerEventType;
 use crossterm::event::{Event, EventStream, KeyCode};
+use futures::StreamExt;
 use log::{debug, error, info};
 use std::time::Duration;
-use futures::StreamExt;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
@@ -67,9 +67,7 @@ impl UIEvent {
             UIEvent::Terminal(te) => match te {
                 Event::Key(_k) => "Key",
                 Event::Mouse(_m) => "Mouse",
-                _ => {
-                    "Other"
-                }
+                _ => "Other",
             },
             &UIEvent::AppEvent(app_event_type) => {
                 match app_event_type {

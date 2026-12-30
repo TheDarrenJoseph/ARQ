@@ -2,20 +2,20 @@ use std::convert::TryInto;
 use std::fmt;
 use std::io::{Error, ErrorKind};
 
-use crate::engine::event::container::{PlayerInventoryContainer, TargetContainerScope, WorldContainer};
+use crate::engine::event::container::{
+    PlayerInventoryContainer, TargetContainerScope, WorldContainer,
+};
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::items::{Item, ItemType};
 use crate::map::position::Position;
 use crate::widget::stateful::container_choice_widget::ContainerChoice;
 use uuid::Uuid;
 
-#[derive(Clone, Eq)]
-#[derive(PartialEq)]
-#[derive(Debug)]
+#[derive(Clone, Eq, PartialEq, Debug)]
 pub enum ContainerType {
-    ITEM, // No storage, just a wrapped Item
+    ITEM,   // No storage, just a wrapped Item
     OBJECT, // Movable container i.e Bags
-    AREA // Fixed container i.e Floor, Chest, or a Player's inventory, these do not count towards weight totals are they are never "part" of another container
+    AREA, // Fixed container i.e Floor, Chest, or a Player's inventory, these do not count towards weight totals are they are never "part" of another container
 }
 
 impl fmt::Display for ContainerType {
@@ -25,25 +25,43 @@ impl fmt::Display for ContainerType {
 }
 
 /*
-* Container is an item wrapper at it's most basic (ITEM),
-* otherwise a container for storing items (i.e: OBJECT, AREA) which are also Container instances
-*/
+ * Container is an item wrapper at it's most basic (ITEM),
+ * otherwise a container for storing items (i.e: OBJECT, AREA) which are also Container instances
+ */
 #[derive(Clone, Debug, PartialEq)]
 pub struct Container {
-    item : Item,
-    pub container_type : ContainerType,
-    weight_limit : i32,
-    contents : Vec<Container>
+    item: Item,
+    pub container_type: ContainerType,
+    weight_limit: i32,
+    contents: Vec<Container>,
 }
 
 impl Container {
-    pub fn new(id: Uuid, name: String, symbol: char, weight : f32, value : i32, container_type : ContainerType, weight_limit : i32) -> Container {
+    pub fn new(
+        id: Uuid,
+        name: String,
+        symbol: char,
+        weight: f32,
+        value: i32,
+        container_type: ContainerType,
+        weight_limit: i32,
+    ) -> Container {
         let container_item = Item::container_item(id, name, symbol, weight, value);
-        Container { item: container_item, container_type, weight_limit, contents: Vec::new()}
+        Container {
+            item: container_item,
+            container_type,
+            weight_limit,
+            contents: Vec::new(),
+        }
     }
 
     pub fn wrap(item: Item) -> Container {
-        Container { item, container_type: ContainerType::ITEM, weight_limit: 0, contents: Vec::new() }
+        Container {
+            item,
+            container_type: ContainerType::ITEM,
+            weight_limit: 0,
+            contents: Vec::new(),
+        }
     }
 
     pub fn is_moveable_container(&self) -> bool {
@@ -59,7 +77,8 @@ impl Container {
     }
 
     pub fn is_true_container(&self) -> bool {
-        let container_type_valid = (self.container_type == ContainerType::OBJECT) | (self.container_type == ContainerType::AREA);
+        let container_type_valid = (self.container_type == ContainerType::OBJECT)
+            | (self.container_type == ContainerType::AREA);
         let item_type_valid = *self.item.get_type() == ItemType::CONTAINER;
         return container_type_valid && item_type_valid;
     }
@@ -115,10 +134,14 @@ impl Container {
     }
 
     /*
-    * Returns a ContainerChoice copy of each subcontainer
-    */
-    pub fn find_subcontainer_choices(&self, scope: TargetContainerScope, position: Position) -> Vec<ContainerChoice> {
-        let _container_name =  self.get_self_item().get_name();
+     * Returns a ContainerChoice copy of each subcontainer
+     */
+    pub fn find_subcontainer_choices(
+        &self,
+        scope: TargetContainerScope,
+        position: Position,
+    ) -> Vec<ContainerChoice> {
+        let _container_name = self.get_self_item().get_name();
         let mut containers = Vec::new();
         for c in &self.contents {
             if c.container_type == ContainerType::OBJECT {
@@ -129,12 +152,10 @@ impl Container {
 
                 let container_choice = if scope.is_world_scope() {
                     ContainerChoice {
-                        container_scope: TargetContainerScope::WorldContainer(
-                            WorldContainer {
-                                container: c.clone(),
-                                position: position.clone(),
-                            }
-                        ),
+                        container_scope: TargetContainerScope::WorldContainer(WorldContainer {
+                            container: c.clone(),
+                            position: position.clone(),
+                        }),
                         location_name: c.get_self_item().get_name(),
                     }
                 } else {
@@ -142,7 +163,7 @@ impl Container {
                         container_scope: TargetContainerScope::PlayerInventory(
                             PlayerInventoryContainer {
                                 container: c.clone(),
-                            }
+                            },
                         ),
                         location_name: c.get_self_item().get_name(),
                     }
@@ -172,7 +193,7 @@ impl Container {
             self.contents.len()
         } else {
             0
-        }
+        };
     }
 
     // Returns the total count of all contents (recursively)
@@ -197,7 +218,7 @@ impl Container {
     pub fn can_fit_container_item(&self, item: &Container) -> bool {
         let weight_limit = self.weight_limit.clone() as f32;
         let content_weight_total = self.get_contents_weight_total();
-        let free_weight : f32 = weight_limit - content_weight_total;
+        let free_weight: f32 = weight_limit - content_weight_total;
         item.get_weight_total() <= free_weight
     }
 
@@ -221,9 +242,13 @@ impl Container {
             found
         } else {
             // Recurse
-            return self.contents.iter().flat_map(|c| {
-                return c.find(item);
-            }).next();
+            return self
+                .contents
+                .iter()
+                .flat_map(|c| {
+                    return c.find(item);
+                })
+                .next();
         }
     }
 
@@ -238,18 +263,22 @@ impl Container {
             found
         } else {
             // Recurse
-            return self.contents.iter().flat_map(|c| {
-                return c.find_by_id(item_id);
-            }).next();
+            return self
+                .contents
+                .iter()
+                .flat_map(|c| {
+                    return c.find_by_id(item_id);
+                })
+                .next();
         }
     }
 
-    pub fn push(&mut self, containers : Vec<Container>) {
+    pub fn push(&mut self, containers: Vec<Container>) {
         self.contents.extend(containers);
     }
 
-    pub fn insert(&mut self, index: usize, containers : Vec<Container>) {
-        let mut to_move : Vec<Container> = Vec::new();
+    pub fn insert(&mut self, index: usize, containers: Vec<Container>) {
+        let mut to_move: Vec<Container> = Vec::new();
         for c in containers {
             to_move.push(c.clone())
         }
@@ -262,13 +291,13 @@ impl Container {
         }
     }
 
-    pub fn replace(&mut self, index: usize, container : Container) {
+    pub fn replace(&mut self, index: usize, container: Container) {
         if self.contents.len() > 0 && index < self.contents.len() {
             self.contents[index] = container;
         }
     }
 
-    pub fn remove_item(&mut self, item : &Container) -> bool {
+    pub fn remove_item(&mut self, item: &Container) -> bool {
         if let Some(position) = self.position(item) {
             self.contents.remove(position);
             return true;
@@ -276,7 +305,7 @@ impl Container {
         return false;
     }
 
-    pub fn remove_matching_items(&mut self, items : Vec<Container>) -> bool {
+    pub fn remove_matching_items(&mut self, items: Vec<Container>) -> bool {
         let mut removed = Vec::new();
         for item in items.iter() {
             removed.push(item.clone());
@@ -291,7 +320,7 @@ impl Container {
         return removed.len() == items.len();
     }
 
-    pub fn remove_items(&mut self, items : Vec<&Container>) {
+    pub fn remove_items(&mut self, items: Vec<&Container>) {
         for item in items.iter() {
             if let Some(position) = self.position(item) {
                 self.contents.remove(position);
@@ -319,7 +348,7 @@ impl Container {
         let _target_id = target.get_id();
         for c in self.contents.iter_mut() {
             if c.get_self_item().id_equals(target) {
-                return Some(c)
+                return Some(c);
             } else {
                 if let Some(subcontainer) = c.find_mut(target) {
                     return Some(subcontainer);
@@ -330,9 +359,9 @@ impl Container {
     }
 
     pub fn get_mut(&mut self, index: i32) -> Option<&mut Container> {
-        let contents_size : i32 = self.contents.len().try_into().unwrap();
+        let contents_size: i32 = self.contents.len().try_into().unwrap();
         if index >= 0 && index < contents_size {
-            return Some(&mut self.contents[index as usize])
+            return Some(&mut self.contents[index as usize]);
         }
         None
     }
@@ -346,7 +375,7 @@ impl Container {
                     weight_total += c.get_weight_total();
                 }
                 return weight_total;
-            },
+            }
             _ => {
                 weight_total += self.get_self_item().weight.clone();
             }
@@ -355,7 +384,7 @@ impl Container {
     }
 
     pub(crate) fn get_contents_weight_total(&self) -> f32 {
-        return  self.get_weight_total() - self.get_self_item().weight.clone();
+        return self.get_weight_total() - self.get_self_item().weight.clone();
     }
 
     pub fn get_loot_value(&self) -> i32 {
@@ -364,7 +393,7 @@ impl Container {
             match c.container_type {
                 ContainerType::ITEM => {
                     loot_total += c.get_self_item().value;
-                },
+                }
                 ContainerType::OBJECT | ContainerType::AREA => {
                     loot_total += c.get_self_item().value;
                     for c in c.get_contents() {
@@ -372,7 +401,6 @@ impl Container {
                     }
                 }
             }
-
         }
         loot_total
     }
@@ -380,7 +408,7 @@ impl Container {
     // Adds an AREA container to this container without any validation
     // This is only to be used for map generation / bootstrapping of containers
     // TODO potentially rework Floor/Chest usage to only ever have 1 AREA container at a time and swap them out when needed
-    pub fn add_area(&mut self, container : Container) -> Result<(), Error> {
+    pub fn add_area(&mut self, container: Container) -> Result<(), Error> {
         return if self.is_true_container() {
             match container.container_type {
                 ContainerType::AREA => {
@@ -388,27 +416,39 @@ impl Container {
                     let adding_weight_limit = container.weight_limit as f32;
                     let max_weight_limit = total_weight + adding_weight_limit;
 
-                    let within_potential_weight_limit = max_weight_limit <= self.weight_limit as f32;
+                    let within_potential_weight_limit =
+                        max_weight_limit <= self.weight_limit as f32;
                     let potential_weight = total_weight.clone() + container.get_weight_total();
-                    return if within_potential_weight_limit && potential_weight <= self.weight_limit as f32 {
+                    return if within_potential_weight_limit
+                        && potential_weight <= self.weight_limit as f32
+                    {
                         self.contents.push(container);
                         Ok(())
                     } else {
-                        Err(Error::new(ErrorKind::Other, format!("Cannot add the container to this container as above the weight limit. Potential weight: {}, Weight limit: {}", potential_weight, self.weight_limit)))
-                    }
-                },
-                _ => {
-                    Err(Error::new(ErrorKind::Other, "Cannot add the container to this container, as the container is not an AREA ContainerType."))
+                        Err(Error::new(
+                            ErrorKind::Other,
+                            format!(
+                                "Cannot add the container to this container as above the weight limit. Potential weight: {}, Weight limit: {}",
+                                potential_weight, self.weight_limit
+                            ),
+                        ))
+                    };
                 }
+                _ => Err(Error::new(
+                    ErrorKind::Other,
+                    "Cannot add the container to this container, as the container is not an AREA ContainerType.",
+                )),
             }
         } else {
-            Err(Error::new(ErrorKind::Other, "Cannot add the container to this container, as this container is not a true container."))
-        }
+            Err(Error::new(
+                ErrorKind::Other,
+                "Cannot add the container to this container, as this container is not a true container.",
+            ))
+        };
     }
 
-
     // Adds a container to this one only if this is a true container and the adding Container is a storable/movable type (ITEM or OBJECT)
-    pub fn add(&mut self, container : Container) -> Result<(), Error> {
+    pub fn add(&mut self, container: Container) -> Result<(), Error> {
         return if self.is_true_container() {
             match container.container_type {
                 ContainerType::ITEM | ContainerType::OBJECT => {
@@ -418,28 +458,38 @@ impl Container {
                         self.contents.push(container);
                         Ok(())
                     } else {
-                        Err(Error::new(ErrorKind::Other, format!("Cannot add the container to this container as above the weight limit. Potential weight: {}, Weight limit: {}", potential_weight, self.weight_limit)))
-                    }
-                },
-                _ => {
-                    Err(Error::new(ErrorKind::Other, "Cannot add the container to this container, as the container is not an ITEM or OBJECT ContainerType."))
+                        Err(Error::new(
+                            ErrorKind::Other,
+                            format!(
+                                "Cannot add the container to this container as above the weight limit. Potential weight: {}, Weight limit: {}",
+                                potential_weight, self.weight_limit
+                            ),
+                        ))
+                    };
                 }
+                _ => Err(Error::new(
+                    ErrorKind::Other,
+                    "Cannot add the container to this container, as the container is not an ITEM or OBJECT ContainerType.",
+                )),
             }
         } else {
-            Err(Error::new(ErrorKind::Other, "Cannot add the container to this container, as this container is not a true container."))
-        }
+            Err(Error::new(
+                ErrorKind::Other,
+                "Cannot add the container to this container, as this container is not a true container.",
+            ))
+        };
     }
 
     pub fn can_open(&self) -> bool {
         self.is_true_container()
     }
 
-    pub fn add_item(&mut self, item : Item) -> Result<(), ErrorWrapper> {
+    pub fn add_item(&mut self, item: Item) -> Result<(), ErrorWrapper> {
         match item.get_type() {
             // Container items should only ever be the meta item for a container
-            ItemType::CONTAINER => {
-                ErrorWrapper::internal_result(String::from("Cannot add an item of type CONTAINER to another container."))
-            },
+            ItemType::CONTAINER => ErrorWrapper::internal_result(String::from(
+                "Cannot add an item of type CONTAINER to another container.",
+            )),
             _ => {
                 let weight_limit: f32 = self.weight_limit as f32;
                 let weight_total = match self.container_type {
@@ -447,33 +497,35 @@ impl Container {
                         let current_weight_total: f32 = self.get_weight_total();
                         let item_weight: f32 = item.weight;
                         current_weight_total + item_weight
-                    },
+                    }
                     ContainerType::AREA => {
                         // Only consider the weight of the item to be added
                         item.weight
-                    },
+                    }
                     ContainerType::ITEM => {
-                        return ErrorWrapper::internal_result(String::from("Cannot add item. An item cannot be added to an ITEM ContainerType!"))
+                        return ErrorWrapper::internal_result(String::from(
+                            "Cannot add item. An item cannot be added to an ITEM ContainerType!",
+                        ));
                     }
                 };
 
                 if weight_total <= weight_limit {
                     let container = Container::wrap(item.clone());
                     self.contents.push(container);
-                    return Ok(())
+                    return Ok(());
                 } else {
-                    return Err(ErrorWrapper::new_internal(
-                        String::from(
-                            format!("Cannot add item. Not enough free weight space in this container. Current weight total: {}, item weight: {}, weight limit: {}",
-                                    self.get_weight_total(), item.weight, weight_limit)
-                        )
-                    ))
+                    return Err(ErrorWrapper::new_internal(String::from(format!(
+                        "Cannot add item. Not enough free weight space in this container. Current weight total: {}, item weight: {}, weight limit: {}",
+                        self.get_weight_total(),
+                        item.weight,
+                        weight_limit
+                    ))));
                 }
             }
         }
     }
 
-    pub fn add_items(&mut self, items : Vec<Item>) {
+    pub fn add_items(&mut self, items: Vec<Item>) {
         for i in items {
             self.add_item(i).expect("Item should have been added!");
         }
@@ -499,7 +551,15 @@ mod tests {
     #[test]
     fn test_container_build() {
         let id = Uuid::new_v4();
-        let container = Container::new(id, "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container = Container::new(
+            id,
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         assert_eq!(id, container.item.get_id());
         assert_eq!("Test Container", container.item.get_name());
@@ -518,13 +578,23 @@ mod tests {
     #[test]
     fn test_container_add_item() {
         // GIVEN we have a valid container
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
         // WHEN we call to add a new item
         let item = Item::with_defaults("Test Item".to_owned(), 1.0, 1);
-        container.add_item(item).expect("Test Item should have been added");
+        container
+            .add_item(item)
+            .expect("Test Item should have been added");
 
         // THEN we expect it's contents size to increase
         assert_eq!(1, container.get_contents().len());
@@ -533,7 +603,15 @@ mod tests {
     #[test]
     fn test_container_add_item_weight_limit() {
         // GIVEN we have a valid container
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
@@ -541,9 +619,13 @@ mod tests {
         // 1 Weight is fine
         let item = Item::with_defaults("Test Item 1".to_owned(), 1.0, 1);
         // 100 weight would give us 101 > 100
-        let item2 = Item::with_defaults("Test Item 2".to_owned(),100.0, 1);
-        container.add_item(item).expect("Test Item should have been added");
-        container.add_item(item2).expect_err("Expected Test Item 2 to fail to add");
+        let item2 = Item::with_defaults("Test Item 2".to_owned(), 100.0, 1);
+        container
+            .add_item(item)
+            .expect("Test Item should have been added");
+        container
+            .add_item(item2)
+            .expect_err("Expected Test Item 2 to fail to add");
 
         // THEN we expect only the first item to be added
         assert_eq!(1, container.get_contents().len());
@@ -552,7 +634,15 @@ mod tests {
     #[test]
     fn test_container_add_item_container_item() {
         // GIVEN we have a valid container
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
@@ -567,15 +657,42 @@ mod tests {
     #[test]
     fn test_container_add() {
         // GIVEN we have a valid container
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 0.0, 1, ContainerType::OBJECT, 40);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            0.0,
+            1,
+            ContainerType::OBJECT,
+            40,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
         // WHEN we call to add either an wrapped ITEM or OBJECT container
-        let gold_bar = Container::wrap(Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD, 'X', 10.0, 100));
-        let bag_object = Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 0.0, 1, ContainerType::OBJECT, 30);
-        container.add(gold_bar).expect("Gold bar should have been added to the container!");
-        container.add(bag_object).expect("Bag should have been added to the container!");
+        let gold_bar = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            10.0,
+            100,
+        ));
+        let bag_object = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            0.0,
+            1,
+            ContainerType::OBJECT,
+            30,
+        );
+        container
+            .add(gold_bar)
+            .expect("Gold bar should have been added to the container!");
+        container
+            .add(bag_object)
+            .expect("Bag should have been added to the container!");
 
         // THEN we expect it's contents size to increase
         assert_eq!(2, container.get_contents().len());
@@ -584,27 +701,99 @@ mod tests {
     #[test]
     fn test_container_add_weight_limit() {
         // GIVEN we have a valid container with a weight limit of 40
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 0.0, 1, ContainerType::OBJECT, 40);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            0.0,
+            1,
+            ContainerType::OBJECT,
+            40,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
-        let gold_bar_1 = Container::wrap(Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD, 'X', 10.0, 100));
-        let mut bag_object = Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 0.0, 1, ContainerType::OBJECT, 30);
-        let gold_bar_2 = Container::wrap(Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD, 'X', 10.0, 100));
-        let gold_bar_3 = Container::wrap(Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD, 'X', 10.0, 100));
-        let gold_bar_4 = Container::wrap(Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD, 'X', 10.0, 100));
-        let lockpick_1 = Container::wrap(Item::new(Uuid::new_v4(), "Lockpick".to_owned(), MaterialType::GOLD, 'X', 1.0, 5));
-        let lockpick_2 = Container::wrap(Item::new(Uuid::new_v4(), "Lockpick".to_owned(), MaterialType::IRON, 'X', 1.0, 5));
-        bag_object.add(gold_bar_2).expect("Gold bar 2 should have been added to the container!");
-        bag_object.add(gold_bar_3).expect("Gold bar 3 should have been added to the container!");
-        bag_object.add(gold_bar_4).expect("Gold bar 4 should have been added to the container!");
+        let gold_bar_1 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            10.0,
+            100,
+        ));
+        let mut bag_object = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            0.0,
+            1,
+            ContainerType::OBJECT,
+            30,
+        );
+        let gold_bar_2 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            10.0,
+            100,
+        ));
+        let gold_bar_3 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            10.0,
+            100,
+        ));
+        let gold_bar_4 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            10.0,
+            100,
+        ));
+        let lockpick_1 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Lockpick".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            5,
+        ));
+        let lockpick_2 = Container::wrap(Item::new(
+            Uuid::new_v4(),
+            "Lockpick".to_owned(),
+            MaterialType::IRON,
+            'X',
+            1.0,
+            5,
+        ));
+        bag_object
+            .add(gold_bar_2)
+            .expect("Gold bar 2 should have been added to the container!");
+        bag_object
+            .add(gold_bar_3)
+            .expect("Gold bar 3 should have been added to the container!");
+        bag_object
+            .add(gold_bar_4)
+            .expect("Gold bar 4 should have been added to the container!");
 
         // WHEN we add more items than the container can support (total of 42 weight)
-        container.add(gold_bar_1).expect("Gold bar 1 should have been added to the container!");
-        container.add(bag_object).expect("Bag should have been added to the container!");
+        container
+            .add(gold_bar_1)
+            .expect("Gold bar 1 should have been added to the container!");
+        container
+            .add(bag_object)
+            .expect("Bag should have been added to the container!");
         // THEN we expect only the first 2 objects to be added successfully
-        container.add(lockpick_1).expect_err("Lockpick 1 should not have been added to the container (too much weight)!");
-        container.add(lockpick_2).expect_err("Lockpick 2 should not have been added to the container (too much weight)!");
+        container.add(lockpick_1).expect_err(
+            "Lockpick 1 should not have been added to the container (too much weight)!",
+        );
+        container.add(lockpick_2).expect_err(
+            "Lockpick 2 should not have been added to the container (too much weight)!",
+        );
 
         // Along with the bag contents
         assert_eq!(2, container.get_contents().len());
@@ -614,13 +803,31 @@ mod tests {
     #[test]
     fn test_container_add_area_item() {
         // GIVEN we have a valid container
-        let mut container = Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it has no items in it's contents
         assert_eq!(0, container.get_contents().len());
 
         // WHEN we try to add an AREA container (immovable)
-        let floor = Container::new(Uuid::new_v4(), "Floor".to_owned(), 'X', 1.0, 1, ContainerType::AREA, 100);
-        container.add(floor).expect_err("Should not be able to add the floor to the container.");
+        let floor = Container::new(
+            Uuid::new_v4(),
+            "Floor".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::AREA,
+            100,
+        );
+        container
+            .add(floor)
+            .expect_err("Should not be able to add the floor to the container.");
 
         // THEN we expect nothing to happen as it's an unsupported type
         assert_eq!(0, container.get_contents().len());
@@ -629,7 +836,15 @@ mod tests {
     #[test]
     fn test_get_loot_value_empty() {
         // GIVEN we have a valid container with no items
-        let container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
         // WHEN we call to get the total item value
         let total_value = container.get_loot_value();
@@ -640,15 +855,41 @@ mod tests {
     #[test]
     fn test_get_loot_value() {
         // GIVEN we have a valid container
-        let mut container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
 
         // AND we've added 2 items with different values
-        let gold_bar = Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 100);
-        container.add_item(gold_bar).expect("Gold Bar should have been added to Test Container");
+        let gold_bar = Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            100,
+        );
+        container
+            .add_item(gold_bar)
+            .expect("Gold Bar should have been added to Test Container");
 
-        let silver_bar = Item::new(Uuid::new_v4(), "Silver Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 50);
-        container.add_item(silver_bar).expect("Silver Bar should have been added to Test Container");
+        let silver_bar = Item::new(
+            Uuid::new_v4(),
+            "Silver Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            50,
+        );
+        container
+            .add_item(silver_bar)
+            .expect("Silver Bar should have been added to Test Container");
         assert_eq!(2, container.get_contents().len());
 
         // WHEN we call to get their total value
@@ -660,13 +901,39 @@ mod tests {
     #[test]
     fn test_get_content_count() {
         // GIVEN we have a valid container
-        let mut container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
         // AND we've added 2 items with different values
-        let gold_bar = Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 100);
-        container.add_item(gold_bar).expect("Gold Bar should have been added to Test Container");
-        let silver_bar = Item::new(Uuid::new_v4(), "Silver Bar".to_owned(), MaterialType::SILVER,'X', 1.0, 50);
-        container.add_item(silver_bar).expect("Silver Bar should have been added to Test Container");
+        let gold_bar = Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            100,
+        );
+        container
+            .add_item(gold_bar)
+            .expect("Gold Bar should have been added to Test Container");
+        let silver_bar = Item::new(
+            Uuid::new_v4(),
+            "Silver Bar".to_owned(),
+            MaterialType::SILVER,
+            'X',
+            1.0,
+            50,
+        );
+        container
+            .add_item(silver_bar)
+            .expect("Silver Bar should have been added to Test Container");
         assert_eq!(2, container.get_contents().len());
 
         // WHEN we call to get the content count
@@ -678,22 +945,79 @@ mod tests {
     #[test]
     fn test_get_content_count_nested() {
         // GIVEN we have a valid container
-        let mut container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
         // AND we've added 2 items with different values
-        let gold_bar = Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 100);
-        container.add_item(gold_bar).expect("Gold Bar should have been added to Test Container");
-        let silver_bar = Item::new(Uuid::new_v4(), "Silver Bar".to_owned(), MaterialType::SILVER,'X', 1.0, 50);
-        container.add_item(silver_bar).expect("Silver Bar should have been added to Test Container");
+        let gold_bar = Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            100,
+        );
+        container
+            .add_item(gold_bar)
+            .expect("Gold Bar should have been added to Test Container");
+        let silver_bar = Item::new(
+            Uuid::new_v4(),
+            "Silver Bar".to_owned(),
+            MaterialType::SILVER,
+            'X',
+            1.0,
+            50,
+        );
+        container
+            .add_item(silver_bar)
+            .expect("Silver Bar should have been added to Test Container");
 
         // AND we've added a container with it's own series of items
-        let mut bag =  Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 20);
-        let coin1 = Item::new(Uuid::new_v4(), "Gold Coin 1".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
-        let coin2 = Item::new(Uuid::new_v4(), "Gold Coin 2".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
-        let coin3 = Item::new(Uuid::new_v4(), "Gold Coin 3".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
+        let mut bag = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            20,
+        );
+        let coin1 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 1".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
+        let coin2 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 2".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
+        let coin3 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 3".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
         bag.add_items(vec![coin1, coin2, coin3]);
         assert_eq!(3, bag.get_contents().len());
-        container.add(bag).expect("Bag should have been added to the container!");
+        container
+            .add(bag)
+            .expect("Bag should have been added to the container!");
         assert_eq!(3, container.get_contents().len());
 
         // WHEN we call to get the content count
@@ -705,7 +1029,15 @@ mod tests {
     #[test]
     fn test_get_content_count_empty() {
         // GIVEN we have a valid container
-        let container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it contains nothing
         assert_eq!(0, container.get_contents().len());
         // WHEN we call to get the content count
@@ -717,13 +1049,39 @@ mod tests {
     #[test]
     fn test_get_item_count() {
         // GIVEN we have a valid container
-        let mut container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
         // AND we've added 2 items with different values
-        let gold_bar = Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 100);
-        container.add_item(gold_bar).expect("Gold Bar should have been added to Test Container");
-        let silver_bar = Item::new(Uuid::new_v4(), "Silver Bar".to_owned(), MaterialType::SILVER,'X', 1.0, 50);
-        container.add_item(silver_bar).expect("Silver Bar should have been added to Test Container");
+        let gold_bar = Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            100,
+        );
+        container
+            .add_item(gold_bar)
+            .expect("Gold Bar should have been added to Test Container");
+        let silver_bar = Item::new(
+            Uuid::new_v4(),
+            "Silver Bar".to_owned(),
+            MaterialType::SILVER,
+            'X',
+            1.0,
+            50,
+        );
+        container
+            .add_item(silver_bar)
+            .expect("Silver Bar should have been added to Test Container");
         assert_eq!(2, container.get_contents().len());
 
         // WHEN we call to get the item count
@@ -735,22 +1093,79 @@ mod tests {
     #[test]
     fn test_get_item_count_nested() {
         // GIVEN we have a valid container
-        let mut container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         assert_eq!(0, container.get_contents().len());
         // AND we've added 2 items with different values
-        let gold_bar = Item::new(Uuid::new_v4(), "Gold Bar".to_owned(), MaterialType::GOLD,'X', 1.0, 100);
-        container.add_item(gold_bar).expect("Gold Bar should have been added to Test Container");
-        let silver_bar = Item::new(Uuid::new_v4(), "Silver Bar".to_owned(), MaterialType::SILVER,'X', 1.0, 50);
-        container.add_item(silver_bar).expect("Silver Bar should have been added to Test Container");
+        let gold_bar = Item::new(
+            Uuid::new_v4(),
+            "Gold Bar".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            100,
+        );
+        container
+            .add_item(gold_bar)
+            .expect("Gold Bar should have been added to Test Container");
+        let silver_bar = Item::new(
+            Uuid::new_v4(),
+            "Silver Bar".to_owned(),
+            MaterialType::SILVER,
+            'X',
+            1.0,
+            50,
+        );
+        container
+            .add_item(silver_bar)
+            .expect("Silver Bar should have been added to Test Container");
 
         // AND we've added a container with it's own series of items
-        let mut bag =  Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 20);
-        let coin1 = Item::new(Uuid::new_v4(), "Gold Coin 1".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
-        let coin2 = Item::new(Uuid::new_v4(), "Gold Coin 2".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
-        let coin3 = Item::new(Uuid::new_v4(), "Gold Coin 3".to_owned(), MaterialType::GOLD,'X', 1.0, 10);
+        let mut bag = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            20,
+        );
+        let coin1 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 1".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
+        let coin2 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 2".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
+        let coin3 = Item::new(
+            Uuid::new_v4(),
+            "Gold Coin 3".to_owned(),
+            MaterialType::GOLD,
+            'X',
+            1.0,
+            10,
+        );
         bag.add_items(vec![coin1, coin2, coin3]);
         assert_eq!(3, bag.get_contents().len());
-        container.add(bag).expect("Bag should have been added to the container!");
+        container
+            .add(bag)
+            .expect("Bag should have been added to the container!");
         assert_eq!(3, container.get_contents().len());
 
         // WHEN we call to get the item count
@@ -762,7 +1177,15 @@ mod tests {
     #[test]
     fn test_get_item_count_empty() {
         // GIVEN we have a valid container
-        let container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // AND it contains nothing
         assert_eq!(0, container.get_contents().len());
         // WHEN we call to get the item count
@@ -774,7 +1197,15 @@ mod tests {
     #[test]
     fn test_can_open_object() {
         // GIVEN we have a valid container with the OBJECT type (e.g a bag)
-        let container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         // WHEN we call to check if it can be opened
         // THEN we expect it to be true
         assert!(container.can_open());
@@ -783,7 +1214,15 @@ mod tests {
     #[test]
     fn test_can_open_area() {
         // GIVEN we have a valid container with the AREA type (e.g a chest)
-        let container =  Container::new(Uuid::new_v4(), "Test Container".to_owned(), 'X', 1.0, 1, ContainerType::AREA, 100);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Container".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::AREA,
+            100,
+        );
         // WHEN we call to check if it can be opened
         // THEN we expect it to be true
         assert!(container.can_open());
@@ -792,7 +1231,15 @@ mod tests {
     #[test]
     fn test_cannot_open_item() {
         // GIVEN we have a valid container with the ITEM type (e.g an item and not a container)
-        let container =  Container::new(Uuid::new_v4(), "Test Item".to_owned(), 'X', 1.0, 1, ContainerType::ITEM, 0);
+        let container = Container::new(
+            Uuid::new_v4(),
+            "Test Item".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::ITEM,
+            0,
+        );
         // WHEN we call to check if it can be opened
         // THEN we expect it to be false
         assert_eq!(false, container.can_open());

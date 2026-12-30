@@ -1,36 +1,36 @@
 use crate::ui::ui_util::verify_display_size;
 use std::time::Instant;
 
-use ratatui::backend::Backend;
-use ratatui::CompletedFrame;
 use crossterm::event::KeyCode;
+use ratatui::CompletedFrame;
+use ratatui::backend::Backend;
 
 use crate::character::Character;
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::{Level, LevelChange};
 use crate::error::errors::ErrorWrapper;
-use crate::map::map_view_areas::{calculate_map_display_area, MapViewAreas};
-use crate::map::position::{build_rectangular_area, Area, Position};
+use crate::map::map_view_areas::{MapViewAreas, calculate_map_display_area};
+use crate::map::position::{Area, Position, build_rectangular_area};
 use crate::map::room::Room;
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui::UIViewMode::Map;
 use crate::ui::ui::{Draw, UI};
 use crate::ui::ui_areas::UI_AREA_NAME_MAIN;
 use crate::ui::ui_layout::LayoutType;
-use crate::widget::stateful::map_widget::MapWidget;
 use crate::widget::StatefulWidgetType;
+use crate::widget::stateful::map_widget::MapWidget;
 
 const UI_USAGE_HINT: &str = "Use the arrow keys/WASD to move.\nEsc - Menu";
 
 pub struct UIWrapper<B: ratatui::backend::Backend> {
-    pub ui : UI,
-    pub terminal_manager : TerminalManager<B>,
-    pub terminal_event_handler: TerminalEventHandler
+    pub ui: UI,
+    pub terminal_manager: TerminalManager<B>,
+    pub terminal_event_handler: TerminalEventHandler,
 }
 
-impl <B : Backend> UIWrapper<B> {
+impl<B: Backend> UIWrapper<B> {
     // TODO refactor into a singular component shared with commands
-    pub(crate) fn re_render(&mut self) -> Result<(), ErrorWrapper>  {
+    pub(crate) fn re_render(&mut self) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         self.terminal_manager.draw(|frame| {
             ui.render(None, Map(), frame);
@@ -38,7 +38,7 @@ impl <B : Backend> UIWrapper<B> {
         Ok(())
     }
 
-    pub(crate) fn re_render_all(&mut self, level: Level) -> Result<(), ErrorWrapper>  {
+    pub(crate) fn re_render_all(&mut self, level: Level) -> Result<(), ErrorWrapper> {
         let ui = &mut self.ui;
         self.terminal_manager.draw(|frame| {
             ui.render(Some(level), Map(), frame);
@@ -47,41 +47,56 @@ impl <B : Backend> UIWrapper<B> {
     }
 
     /*
-      Prints a string to the console and re-renders the most basic UI elements
-     */
+     Prints a string to the console and re-renders the most basic UI elements
+    */
     pub(crate) fn print_and_re_render(&mut self, message: String) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer(message);
         self.re_render()
     }
 
     /*
-      Prints a string to the console and re-renders using level info
-     */
-    pub(crate) fn print_and_re_render_all(&mut self, level: Level, message: String) -> Result<(), ErrorWrapper> {
+     Prints a string to the console and re-renders using level info
+    */
+    pub(crate) fn print_and_re_render_all(
+        &mut self,
+        level: Level,
+        message: String,
+    ) -> Result<(), ErrorWrapper> {
         self.ui.set_console_buffer(message);
         self.re_render_all(level)
     }
 
-
     // TODO fix this path rendering
-    async fn get_prompted_input(&mut self, level: Level, prompt: String) -> Result<KeyCode, ErrorWrapper> {
+    async fn get_prompted_input(
+        &mut self,
+        level: Level,
+        prompt: String,
+    ) -> Result<KeyCode, ErrorWrapper> {
         self.print_and_re_render_all(level, prompt)?;
         Ok(self.terminal_event_handler.next_key().await.unwrap())
     }
 
-    pub async fn yes_or_no(&mut self, level: Level, prompt: String, confirm_message: Option<String>) -> Result<bool, ErrorWrapper> {
+    pub async fn yes_or_no(
+        &mut self,
+        level: Level,
+        prompt: String,
+        confirm_message: Option<String>,
+    ) -> Result<bool, ErrorWrapper> {
         let final_prompt = format!("{} (y/n)", prompt);
         loop {
-            match self.get_prompted_input(level.clone(), final_prompt.clone()).await? {
+            match self
+                .get_prompted_input(level.clone(), final_prompt.clone())
+                .await?
+            {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
                     if let Some(message) = confirm_message {
                         let final_message = format!("{} (any key to continue)", message);
                         self.print_and_re_render_all(level, final_message)?;
-                       self.terminal_event_handler.next_key().await.unwrap();
+                        self.terminal_event_handler.next_key().await.unwrap();
                     }
                     return Ok(true);
-                },
-                KeyCode::Char('n') | KeyCode::Char('N')  => {
+                }
+                KeyCode::Char('n') | KeyCode::Char('N') => {
                     return Ok(false);
                 }
                 _ => {}
@@ -91,13 +106,16 @@ impl <B : Backend> UIWrapper<B> {
 
     pub(crate) fn draw_info(&mut self) -> Result<CompletedFrame<'_>, ErrorWrapper> {
         let ui = &mut self.ui;
-        self.terminal_manager.draw(move |frame| { ui.draw_info(frame) })
+        self.terminal_manager.draw(move |frame| ui.draw_info(frame))
     }
 
     // TODO rework
     // Shows character creation screen
     // Returns the finished character once input is confirmed
-    fn show_character_creation(&mut self, base_character: Character) -> Result<Character, ErrorWrapper> {
+    fn show_character_creation(
+        &mut self,
+        base_character: Character,
+    ) -> Result<Character, ErrorWrapper> {
         // TODO implement
         return Ok(base_character);
 
@@ -142,13 +160,23 @@ impl <B : Backend> UIWrapper<B> {
 
     fn calculate_map_view_area(&self) -> Option<Area> {
         let ui_layout = self.ui.ui_layout.as_ref().unwrap();
-        if let Some(main) = ui_layout.get_ui_areas(LayoutType::StandardSplit).get_area(UI_AREA_NAME_MAIN) {
+        if let Some(main) = ui_layout
+            .get_ui_areas(LayoutType::StandardSplit)
+            .get_area(UI_AREA_NAME_MAIN)
+        {
             let main_area = main.area;
             let rect = main_area.to_rect();
             // Main area does not consider borders, so +1 to start inside those
-            let map_view_start_pos = Position { x: rect.x + 1, y: rect.y + 1 };
+            let map_view_start_pos = Position {
+                x: rect.x + 1,
+                y: rect.y + 1,
+            };
             // Build the view area, -1 for remaining border on the other sides
-            let map_view_area = build_rectangular_area(map_view_start_pos, main_area.width - 1, main_area.height - 1);
+            let map_view_area = build_rectangular_area(
+                map_view_start_pos,
+                main_area.width - 1,
+                main_area.height - 1,
+            );
             return Some(map_view_area);
         }
         return None;
@@ -173,17 +201,24 @@ impl <B : Backend> UIWrapper<B> {
         // 3.1 The map display area is what will move with the character throughout larger maps
         let map_view_area_result = self.calculate_map_view_area();
         if let Some(map_view_area) = map_view_area_result {
-            let player_global_position = level.characters.get_player().unwrap().get_global_position();
-            let map_display_area = calculate_map_display_area(player_global_position, map_view_area);
-            let map_view_areas = MapViewAreas { map_area, map_view_area, map_display_area };
+            let player_global_position =
+                level.characters.get_player().unwrap().get_global_position();
+            let map_display_area =
+                calculate_map_display_area(player_global_position, map_view_area);
+            let map_view_areas = MapViewAreas {
+                map_area,
+                map_view_area,
+                map_display_area,
+            };
 
             // Register the MapWidget if not already done
             if !self.has_map_widget() {
                 let map_widget: MapWidget = MapWidget::new(map_view_areas);
-                self.ui.add_stateful_widget(StatefulWidgetType::Map(map_widget));
+                self.ui
+                    .add_stateful_widget(StatefulWidgetType::Map(map_widget));
             } else {
                 // Update any existing map widget
-                let map_widget =self.ui.find_map_widget_mut().unwrap();
+                let map_widget = self.ui.find_map_widget_mut().unwrap();
                 map_widget.map_view_areas = map_view_areas;
             }
         }
@@ -193,7 +228,12 @@ impl <B : Backend> UIWrapper<B> {
         Ok(())
     }
 
-    pub async fn check_room_entry_exits(&mut self, level: Level, room: &Room, pos: Position) -> LevelChange {
+    pub async fn check_room_entry_exits(
+        &mut self,
+        level: Level,
+        room: &Room,
+        pos: Position,
+    ) -> LevelChange {
         if pos.equals_option(room.get_exit()) {
             match self.yes_or_no(
                 level.clone(),

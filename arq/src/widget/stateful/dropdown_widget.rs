@@ -1,56 +1,53 @@
+use crate::character::equipment::EquipmentSlotItem;
+use crate::map::objects::items::Item;
+use crate::ui::resolution::{MAX_RESOLUTION, Resolution};
+use crate::view::MIN_RESOLUTION;
+use crate::widget::StatefulWidgetType;
 use log::info;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::widgets::StatefulWidget;
-use crate::character::equipment::EquipmentSlotItem;
-use crate::map::objects::items::Item;
-use crate::ui::resolution::{Resolution, MAX_RESOLUTION};
-use crate::view::MIN_RESOLUTION;
-use crate::widget::{StatefulWidgetType};
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct DropdownInputWidget {}
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct DropdownInputState {
     pub selected: bool,
     pub editable: bool,
     show_options: bool,
     name: String,
-    options : Vec<String>,
+    options: Vec<String>,
     selected_index: i8,
-    chosen_option : String
+    chosen_option: String,
 }
 
 impl DropdownInputState {
     pub(crate) fn new(option: DropdownOption<Item>) -> DropdownInputState {
-
         let option_value_name = if let Some(item) = option.value {
-             item.get_name()
-         } else {
-             "Empty".to_string()
-         };
+            item.get_name()
+        } else {
+            "Empty".to_string()
+        };
 
-         DropdownInputState {
+        DropdownInputState {
             selected: false,
             editable: false,
             show_options: false,
             name: option.display_name.to_string(),
             // Only 1 option for now
-            options: vec!(option_value_name.clone()),
+            options: vec![option_value_name.clone()],
             selected_index: 0,
-            chosen_option: option_value_name
+            chosen_option: option_value_name,
         }
     }
 }
 
 #[derive(Clone)]
 pub struct DropdownOption<T> {
-    pub display_name : String,
-    pub value: Option<T>
+    pub display_name: String,
+    pub value: Option<T>,
 }
 
 impl DropdownOption<Item> {
@@ -58,7 +55,7 @@ impl DropdownOption<Item> {
         let slot_name = slot_item.slot.clone().to_string();
         DropdownOption {
             display_name: slot_name,
-            value: slot_item.item
+            value: slot_item.item,
         }
     }
 }
@@ -66,31 +63,41 @@ impl DropdownOption<Item> {
 pub fn get_resolution_dropdown_options() -> Vec<DropdownOption<Resolution>> {
     // Smallest resolution that we can adapt the UI to
     // TODO this should probably be larger!
-    let min_resolution_dropdown_option: DropdownOption<Resolution> = DropdownOption { display_name: format!("{}x{}", MIN_RESOLUTION.width, MIN_RESOLUTION.height), value: Some(MIN_RESOLUTION) };
+    let min_resolution_dropdown_option: DropdownOption<Resolution> = DropdownOption {
+        display_name: format!("{}x{}", MIN_RESOLUTION.width, MIN_RESOLUTION.height),
+        value: Some(MIN_RESOLUTION),
+    };
     // The largest resolution that we can adapt the UI to
     // This as big as we can design for
-    let max_resolution_dropdown_option: DropdownOption<Resolution> = DropdownOption { display_name: format!("{}x{}", MAX_RESOLUTION.width, MAX_RESOLUTION.height), value: Some(MAX_RESOLUTION) };
-    let fullscreen_dropdown_option: DropdownOption<Resolution> = DropdownOption { display_name:  String::from("FULLSCREEN"), value: None };
-    vec! [
+    let max_resolution_dropdown_option: DropdownOption<Resolution> = DropdownOption {
+        display_name: format!("{}x{}", MAX_RESOLUTION.width, MAX_RESOLUTION.height),
+        value: Some(MAX_RESOLUTION),
+    };
+    let fullscreen_dropdown_option: DropdownOption<Resolution> = DropdownOption {
+        display_name: String::from("FULLSCREEN"),
+        value: None,
+    };
+    vec![
         min_resolution_dropdown_option,
         max_resolution_dropdown_option,
-        fullscreen_dropdown_option
+        fullscreen_dropdown_option,
     ]
 }
 
 #[derive(Clone)]
 pub struct DropdownSetting<T> {
-    pub(crate) options : Vec<T>,
-    pub(crate) chosen_option : T
+    pub(crate) options: Vec<T>,
+    pub(crate) chosen_option: T,
 }
 
 impl DropdownInputState {
-    pub fn select(&mut self, input : String) {
+    pub fn select(&mut self, input: String) {
         match self.options.iter().position(|o| *o == input) {
             Some(idx) => {
                 self.selected_index = idx as i8;
                 self.chosen_option = self.options[idx].clone();
-            }, _ => {}
+            }
+            _ => {}
         }
     }
 
@@ -133,17 +140,22 @@ pub fn build_dropdown(name: String, editable: bool, options: Vec<String>) -> Sta
         name,
         selected_index: 0,
         chosen_option: options[0].to_string(),
-        options};
+        options,
+    };
 
     StatefulWidgetType::Dropdown(input_state)
 }
-
 
 impl StatefulWidget for DropdownInputWidget {
     type State = DropdownInputState;
 
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
-        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
+        buf.set_string(
+            area.left(),
+            area.top(),
+            state.name.clone(),
+            Style::default(),
+        );
 
         let mut index: u16 = 0;
         let input_offset = area.left() + state.name.clone().len() as u16 + 1;
@@ -152,9 +164,18 @@ impl StatefulWidget for DropdownInputWidget {
                 let selected_option = state.chosen_option.clone();
                 for opt in state.options.iter() {
                     if *opt == selected_option {
-                        let selected_input_row = Rect::new(input_offset.clone(), area.top() + index.clone(), 12, 1);
-                        log::info!("Selecting dropdown {} row {} : {}", state.name, index, state.chosen_option.clone());
-                        buf.set_style(selected_input_row.clone(), Style::default().add_modifier(Modifier::UNDERLINED));
+                        let selected_input_row =
+                            Rect::new(input_offset.clone(), area.top() + index.clone(), 12, 1);
+                        log::info!(
+                            "Selecting dropdown {} row {} : {}",
+                            state.name,
+                            index,
+                            state.chosen_option.clone()
+                        );
+                        buf.set_style(
+                            selected_input_row.clone(),
+                            Style::default().add_modifier(Modifier::UNDERLINED),
+                        );
                     }
                     let x = input_offset;
                     let y = area.top() + index.clone();
@@ -166,12 +187,21 @@ impl StatefulWidget for DropdownInputWidget {
                 let style = Style::default()
                     .fg(Color::DarkGray)
                     .add_modifier(Modifier::REVERSED | Modifier::UNDERLINED);
-                buf.set_string(input_offset, area.top() + index.clone(), state.chosen_option.clone(), style);
+                buf.set_string(
+                    input_offset,
+                    area.top() + index.clone(),
+                    state.chosen_option.clone(),
+                    style,
+                );
             }
         } else {
             let style = Style::default();
-            buf.set_string(input_offset, area.top() + index.clone(), state.chosen_option.clone(), style);
+            buf.set_string(
+                input_offset,
+                area.top() + index.clone(),
+                state.chosen_option.clone(),
+                style,
+            );
         }
-
     }
 }

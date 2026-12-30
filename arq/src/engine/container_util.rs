@@ -13,19 +13,23 @@ use crate::widget::stateful::container_choice_widget::ContainerChoice;
 pub struct CopyResult {
     pub copied: Vec<Container>,
     pub uncopied: Vec<Item>,
-    pub updated_target : Option<Container>
+    pub updated_target: Option<Container>,
 }
 
 // --- Container util internals / private functions
 
 // Finds the Container representations of the to_copy items within source and returns a Vec containing a clone of each of these
-fn find_copying_items(source : Container, to_copy: Vec<Item>) -> Vec<Container> {
+fn find_copying_items(source: Container, to_copy: Vec<Item>) -> Vec<Container> {
     let mut results: Vec<Container> = Vec::new();
     for item in to_copy {
         if let Some(container_item) = source.find(&item) {
             results.push(container_item.clone())
         } else {
-            log::info!("Cannot add item {}. Failed to find source item: {}", item.get_name(), source.get_self_item().get_name());
+            log::info!(
+                "Cannot add item {}. Failed to find source item: {}",
+                item.get_name(),
+                source.get_self_item().get_name()
+            );
         }
     }
     results
@@ -42,37 +46,48 @@ fn copy_container_items(to_copy: Vec<Container>, target: &mut Container) -> Copy
             match target.add(add_clone) {
                 Ok(()) => {
                     copied.push(result_clone);
-                },
+                }
                 Err(e) => {
                     uncopied.push(container_item);
                     error!("Couldn't add the item to the target container: {}", e)
                 }
             }
         } else {
-            info!("Cannot add item {}. Could not fit it.", container_item.get_self_item().get_name());
+            info!(
+                "Cannot add item {}. Could not fit it.",
+                container_item.get_self_item().get_name()
+            );
             uncopied.push(container_item);
         }
     }
 
-    let uncopied_items : Vec<Item> = uncopied.iter().map(|ci| ci.get_self_item().clone()).collect();
+    let uncopied_items: Vec<Item> = uncopied
+        .iter()
+        .map(|ci| ci.get_self_item().clone())
+        .collect();
     CopyResult {
         copied,
         uncopied: uncopied_items,
-        updated_target: Some(target.clone())
+        updated_target: Some(target.clone()),
     }
 }
 
-fn update_source_container(level: &mut Level, request: MoveItemsRequestV2, copy_result: CopyResult) -> Container {
-    let source_container : &mut Container;
+fn update_source_container(
+    level: &mut Level,
+    request: MoveItemsRequestV2,
+    copy_result: CopyResult,
+) -> Container {
+    let source_container: &mut Container;
     match request.source {
         SourceContainerScope::WorldContainer(wc) => {
-            let map =  level.map.as_mut().unwrap();
-            source_container = find_container_mut(map, wc.position, &wc.container).expect("Failed to find World Container source");
-        },
+            let map = level.map.as_mut().unwrap();
+            source_container = find_container_mut(map, wc.position, &wc.container)
+                .expect("Failed to find World Container source");
+        }
         SourceContainerScope::PlayerInventory(pic) => {
             let player = level.get_player_mut().unwrap();
 
-            if player.get_inventory().get_self_item_id() == pic.container.get_self_item_id()  {
+            if player.get_inventory().get_self_item_id() == pic.container.get_self_item_id() {
                 source_container = player.get_inventory_mut();
             } else {
                 let inventory_mut = player.get_inventory_mut();
@@ -95,33 +110,42 @@ fn update_source_container(level: &mut Level, request: MoveItemsRequestV2, copy_
     return source_container.clone();
 }
 
-fn find_container_mut<'a>(map: &'a mut Map, position: Position, container: &Container) -> Result<&'a mut Container, ErrorWrapper> {
+fn find_container_mut<'a>(
+    map: &'a mut Map,
+    position: Position,
+    container: &Container,
+) -> Result<&'a mut Container, ErrorWrapper> {
     if let Some(pos_container) = map.containers.get_mut(&position) {
         // Find the real target container in the target container stack
-        return if pos_container.id_equals(&container)  {
+        return if pos_container.id_equals(&container) {
             Ok(pos_container)
         } else {
-          // Search each child container for an ID match
-          for child_container in pos_container.get_contents_mut()
-              .iter_mut()
-              .filter(|c| c.is_true_container()) {
+            // Search each child container for an ID match
+            for child_container in pos_container
+                .get_contents_mut()
+                .iter_mut()
+                .filter(|c| c.is_true_container())
+            {
+                // Check the container itself before diving into it
+                if child_container.id_equals(&container) {
+                    return Ok(child_container);
+                }
 
-              // Check the container itself before diving into it
-              if child_container.id_equals(&container)  {
-                  return Ok(child_container);
-              }
+                // Check it's contents otherwise
+                let found_container = child_container.find_mut(container.get_self_item());
+                if let Some(c) = found_container {
+                    return Ok(c);
+                }
+            }
 
-              // Check it's contents otherwise
-              let found_container = child_container.find_mut(container.get_self_item());
-              if let Some(c) = found_container {
-                  return Ok(c)
-              }
-          }
-
-          Err(ErrorWrapper::new_internal(String::from("Failed to find container on the map after searching position and children")))
+            Err(ErrorWrapper::new_internal(String::from(
+                "Failed to find container on the map after searching position and children",
+            )))
         };
     } else {
-        Err(ErrorWrapper::new_internal(String::from("Failed to find any container on the map at position")))
+        Err(ErrorWrapper::new_internal(String::from(
+            "Failed to find any container on the map at position",
+        )))
     }
 }
 
@@ -159,7 +183,9 @@ fn move_items_to_source_position(request: MoveItemsRequestV2) -> Option<MoveItem
             // Update the source and target
             source_container.remove_matching_items(moving.clone());
             // Get the position again in the updated sources
-            let target_pos = source_container.item_position(&piip.target_position_item).unwrap();
+            let target_pos = source_container
+                .item_position(&piip.target_position_item)
+                .unwrap();
             source_container.insert(target_pos, moving.clone());
 
             let data = MoveItemsResponseV2 {
@@ -167,19 +193,17 @@ fn move_items_to_source_position(request: MoveItemsRequestV2) -> Option<MoveItem
                 success: true,
                 updated_scopes: UpdatedScopes {
                     // If we're moving to a player item position, then we're still in the player inventory
-                    source: SourceContainerScope::PlayerInventory(
-                        PlayerInventoryContainer {
-                            container: source_container.clone()
-                        }
-                    ),
+                    source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                        container: source_container.clone(),
+                    }),
                     target: TargetContainerScope::PlayerInventoryItemPosition(
                         PlayerInventoryItemPosition {
-                            target_position_item: piip.target_position_item.clone()
-                        }
-                    )
+                            target_position_item: piip.target_position_item.clone(),
+                        },
+                    ),
                 },
                 unmoved: unmoved,
-                message: format!("Moved {} of {} items", moved.len(), request.to_move.len())
+                message: format!("Moved {} of {} items", moved.len(), request.to_move.len()),
             };
             return Some(data);
         }
@@ -201,7 +225,9 @@ fn move_items_to_source_position(request: MoveItemsRequestV2) -> Option<MoveItem
             // Update the source and target
             source_container.remove_matching_items(moving.clone());
             // Get the position again in the updated sources
-            let target_pos = source_container.item_position(&wcip.target_position_item).unwrap();
+            let target_pos = source_container
+                .item_position(&wcip.target_position_item)
+                .unwrap();
             source_container.insert(target_pos, moving.clone());
 
             let data = MoveItemsResponseV2 {
@@ -209,21 +235,19 @@ fn move_items_to_source_position(request: MoveItemsRequestV2) -> Option<MoveItem
                 success: true,
                 updated_scopes: UpdatedScopes {
                     // If we're moving to a player item position, then we're still in the player inventory
-                    source: SourceContainerScope::WorldContainer(
-                        WorldContainer {
-                            container: source_container.clone(),
-                            position: source_position.unwrap(),
-                        }
-                    ),
+                    source: SourceContainerScope::WorldContainer(WorldContainer {
+                        container: source_container.clone(),
+                        position: source_position.unwrap(),
+                    }),
                     target: TargetContainerScope::WorldContainerItemPosition(
                         WorldContainerItemPosition {
                             target_position_item: wcip.target_position_item.clone(),
                             position: wcip.position.clone(),
-                        }
-                    )
+                        },
+                    ),
                 },
                 unmoved: unmoved,
-                message: format!("Moved {} of {} items", moved.len(), request.to_move.len())
+                message: format!("Moved {} of {} items", moved.len(), request.to_move.len()),
             };
             return Some(data);
         }
@@ -234,26 +258,38 @@ fn move_items_to_source_position(request: MoveItemsRequestV2) -> Option<MoveItem
 
 // --- Public facing functions
 
-pub fn player_take_items(data: TakeItemsRequest, level : &mut Level) -> Result<TakeItemsResponse, ErrorWrapper> {
+pub fn player_take_items(
+    data: TakeItemsRequest,
+    level: &mut Level,
+) -> Result<TakeItemsResponse, ErrorWrapper> {
     let player_result = level.get_player_mut();
     let total_to_take = data.to_take.len();
     let source_container_id = data.source.get_self_item().get_id();
     if let Some(player) = player_result {
-        log::info!("[container_util::player_take_items] Found player: {}", player.get_name());
+        log::info!(
+            "[container_util::player_take_items] Found player: {}",
+            player.get_name()
+        );
         let mut taken = Vec::new();
         let mut untaken = Vec::new();
         for item in data.to_take {
             if let Some(container_item) = data.source.find(&item) {
                 let inventory = player.get_inventory_mut();
                 if inventory.can_fit_container_item(container_item) {
-                    log::info!("[container_util::player_take_items] Taking item: {}", item.get_name());
+                    log::info!(
+                        "[container_util::player_take_items] Taking item: {}",
+                        item.get_name()
+                    );
                     match player.get_inventory_mut().add(container_item.clone()) {
                         Ok(()) => {
                             // If it's added to the player inventory, go ahead and add it to the taken list for removal
                             taken.push(container_item.clone());
-                        },
+                        }
                         Err(e) => {
-                            error!("[container_util::player_take_items] Failed to take item, couldn't add it to the Player's inventory.. {}", e);
+                            error!(
+                                "[container_util::player_take_items] Failed to take item, couldn't add it to the Player's inventory.. {}",
+                                e
+                            );
                         }
                     }
                 } else {
@@ -266,12 +302,17 @@ pub fn player_take_items(data: TakeItemsRequest, level : &mut Level) -> Result<T
 
         if !taken.is_empty() || !untaken.is_empty() {
             if let Some(pos) = data.position {
-                let map_container = level.get_map_mut().unwrap().find_container_mut(&data.source, pos);
+                let map_container = level
+                    .get_map_mut()
+                    .unwrap()
+                    .find_container_mut(&data.source, pos);
                 if let Some(source_container) = map_container {
                     source_container.remove_matching_items(taken.clone());
                 }
             } else {
-                return Err(ErrorWrapper::new_internal( String::from("[container_util::player_take_items] No map position to take items from!")));
+                return Err(ErrorWrapper::new_internal(String::from(
+                    "[container_util::player_take_items] No map position to take items from!",
+                )));
             }
         }
 
@@ -282,22 +323,34 @@ pub fn player_take_items(data: TakeItemsRequest, level : &mut Level) -> Result<T
             taken_items_message = format!("You take all {} items", total_to_take).to_owned();
         } else {
             // Both taken and untaken items
-            taken_items_message = format!("You took {} of the {} items, but could not carry any more", taken.len(), total_to_take);
+            taken_items_message = format!(
+                "You took {} of the {} items, but could not carry any more",
+                taken.len(),
+                total_to_take
+            );
         }
 
-        log::info!("[take_items] returning TakeItemsResponse with {} un-taken items", untaken.len());
+        log::info!(
+            "[take_items] returning TakeItemsResponse with {} un-taken items",
+            untaken.len()
+        );
         let response = TakeItemsResponse {
             container_id: source_container_id,
             message: taken_items_message.to_owned(),
-            untaken
+            untaken,
         };
         return Ok(response);
     } else {
-        return Err(ErrorWrapper::new_internal( String::from("[container_util::player_take_items] Failed to find the player in the level.")));
+        return Err(ErrorWrapper::new_internal(String::from(
+            "[container_util::player_take_items] Failed to find the player in the level.",
+        )));
     }
 }
 
-pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<DropItemsResponse, ErrorWrapper> {
+pub fn player_drop_items(
+    data: DropItemsRequest,
+    level: &mut Level,
+) -> Result<DropItemsResponse, ErrorWrapper> {
     let to_drop = data.to_drop;
     let total_to_drop = to_drop.len();
     let source_container_id = data.source.get_self_item().get_id();
@@ -310,7 +363,12 @@ pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<Dr
     }
     let mut dropped = Vec::new();
 
-    log::info!("container_util::player_drop_items] Dropping {} items at position: {}, {}", total_to_drop,  target_position.x, target_position.y);
+    log::info!(
+        "container_util::player_drop_items] Dropping {} items at position: {}, {}",
+        total_to_drop,
+        target_position.x,
+        target_position.y
+    );
     // Find the container at the target position we'll be dropping items into
 
     // Try and drop each item from the player's inventory
@@ -331,9 +389,17 @@ pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<Dr
 
         // Secondly, add the player items to the target container
         if let Some(dropping_container) = dropping_container_item {
-            if let Some(target_container) = level.get_map_mut().unwrap().get_container_at_position_mut(target_position) {
+            if let Some(target_container) = level
+                .get_map_mut()
+                .unwrap()
+                .get_container_at_position_mut(target_position)
+            {
                 if target_container.can_fit_container_item(&dropping_container) {
-                    log::info!("container_util::player_drop_items] Dropping item: {} into: {}", item.get_name(), target_container.get_self_item().get_name());
+                    log::info!(
+                        "container_util::player_drop_items] Dropping item: {} into: {}",
+                        item.get_name(),
+                        target_container.get_self_item().get_name()
+                    );
                     match target_container.add(dropping_container.clone()) {
                         Ok(()) => {
                             let pos = undropped.iter().position(|x| x.id_equals(&item));
@@ -341,11 +407,18 @@ pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<Dr
                             dropped.push(dropping_container);
                         }
                         Err(e) => {
-                            error!("container_util::player_drop_items] Couldn't drop item: {}", e)
+                            error!(
+                                "container_util::player_drop_items] Couldn't drop item: {}",
+                                e
+                            )
                         }
                     }
                 } else {
-                    log::info!("container_util::player_drop_items] Couldn't drop item. Cannot fit item: {}  into: {}", item.get_name(), target_container.get_self_item().get_name());
+                    log::info!(
+                        "container_util::player_drop_items] Couldn't drop item. Cannot fit item: {}  into: {}",
+                        item.get_name(),
+                        target_container.get_self_item().get_name()
+                    );
                 }
             }
         }
@@ -364,10 +437,17 @@ pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<Dr
         dropped_items_message = format!("You drop all {} items", total_to_drop).to_owned();
     } else {
         // Both taken and untaken items
-        dropped_items_message = format!("You dropped {} of the {} items, but could not drop any more", dropped.len(), total_to_drop);
+        dropped_items_message = format!(
+            "You dropped {} of the {} items, but could not drop any more",
+            dropped.len(),
+            total_to_drop
+        );
     }
 
-    log::info!("[container_util::player_drop_items] returning DropItemsResponse with {} un-dropped items", undropped.len());
+    log::info!(
+        "[container_util::player_drop_items] returning DropItemsResponse with {} un-dropped items",
+        undropped.len()
+    );
     let response = DropItemsResponse {
         container_id: source_container_id,
         message: dropped_items_message.to_owned(),
@@ -376,7 +456,10 @@ pub fn player_drop_items(data: DropItemsRequest, level: &mut Level) -> Result<Dr
     return Ok(response);
 }
 
-pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<MoveItemsResponseV2, ErrorWrapper> {
+pub fn move_items(
+    request: MoveItemsRequestV2,
+    level: &mut Level,
+) -> Result<MoveItemsResponseV2, ErrorWrapper> {
     // Copy our request data so we're not moving it around too much
     let request_result_copy = request.clone();
 
@@ -389,29 +472,39 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
         let _to_mvoe = request.to_move.clone();
 
         // Source cannot be the target when moving to another container
-        if target.is_targeting_another_container() && source.get_container().id_equals(&target.get_container().unwrap())  {
-            return Err(ErrorWrapper::new_internal(String::from("Cannot move items. Source cannot be the target")));
+        if target.is_targeting_another_container()
+            && source
+                .get_container()
+                .id_equals(&target.get_container().unwrap())
+        {
+            return Err(ErrorWrapper::new_internal(String::from(
+                "Cannot move items. Source cannot be the target",
+            )));
         }
 
-        if source.is_world_scope() && target.is_player_scope()  {
-            return Err(ErrorWrapper::new_internal(String::from("Unsupported operation. Moving from world container to Player Inventory is supported by TakeItems instead.")));
+        if source.is_world_scope() && target.is_player_scope() {
+            return Err(ErrorWrapper::new_internal(String::from(
+                "Unsupported operation. Moving from world container to Player Inventory is supported by TakeItems instead.",
+            )));
         }
 
         let source_container = source.get_container().clone();
-        if target.is_targeting_another_container()  {
+        if target.is_targeting_another_container() {
             let live_target: &mut Container;
             match target {
                 TargetContainerScope::WorldContainer(target) => {
                     live_target = level
-                        .get_map_mut().unwrap()
+                        .get_map_mut()
+                        .unwrap()
                         .find_container_mut(&target.container, target.position)
                         .expect("Failed to find target container on the map");
-                },
+                }
                 TargetContainerScope::PlayerInventory(target) => {
-                    let live_player_inventory =
-                        level.get_player_mut().unwrap().get_inventory_mut();
+                    let live_player_inventory = level.get_player_mut().unwrap().get_inventory_mut();
                     // Check if we're targeting the top-most container (The Player inventory)
-                    if live_player_inventory.get_self_item_id() == target.container.get_self_item_id()  {
+                    if live_player_inventory.get_self_item_id()
+                        == target.container.get_self_item_id()
+                    {
                         live_target = live_player_inventory;
                     } else {
                         let live_target_match = live_player_inventory
@@ -419,15 +512,21 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
                             .expect("Failed to find target container in the Player's Inventory");
                         live_target = live_target_match;
                     }
-                },
+                }
                 _ => {
-                    return Err(ErrorWrapper::new_internal(String::from("Unsupported operation")));
+                    return Err(ErrorWrapper::new_internal(String::from(
+                        "Unsupported operation",
+                    )));
                 }
             }
 
             let to_copy = find_copying_items(source_container, request.to_move.clone());
             let copy_result = copy_container_items(to_copy.clone(), live_target);
-            log::info!("(Move) Copied {}/{} requested items", copy_result.copied.len(), request.to_move.len());
+            log::info!(
+                "(Move) Copied {}/{} requested items",
+                copy_result.copied.len(),
+                request.to_move.len()
+            );
             let live_updated_target = live_target.clone();
 
             let moved = copy_result.copied.clone();
@@ -435,74 +534,84 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
             let updated_source = update_source_container(level, request.clone(), copy_result);
 
             let updated_source_scope;
-            if request.source.is_world_scope()  {
+            if request.source.is_world_scope() {
                 if let SourceContainerScope::WorldContainer(wc) = request.source.clone() {
-                    updated_source_scope = SourceContainerScope::WorldContainer(
-                        WorldContainer {
-                            container: updated_source.clone(),
-                            position: wc.position.clone()
-                        }
-                    )
+                    updated_source_scope = SourceContainerScope::WorldContainer(WorldContainer {
+                        container: updated_source.clone(),
+                        position: wc.position.clone(),
+                    })
                 } else {
-                    return Err(ErrorWrapper::new_internal(String::from("Couldn't convert source to SourceContainerScope::WorldContainer")));
+                    return Err(ErrorWrapper::new_internal(String::from(
+                        "Couldn't convert source to SourceContainerScope::WorldContainer",
+                    )));
                 }
             } else {
                 if let SourceContainerScope::PlayerInventory(_pic) = request.source.clone() {
-                    updated_source_scope = SourceContainerScope::PlayerInventory(
-                        PlayerInventoryContainer {
-                            container: updated_source.clone()
-                        }
-                    )
+                    updated_source_scope =
+                        SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                            container: updated_source.clone(),
+                        })
                 } else {
-                    return Err(ErrorWrapper::new_internal(String::from("Couldn't convert source to SourceContainerScope::WorldContainer")));
+                    return Err(ErrorWrapper::new_internal(String::from(
+                        "Couldn't convert source to SourceContainerScope::WorldContainer",
+                    )));
                 }
             }
 
             let updated_target_scope;
-            if request.target.is_world_scope()  {
+            if request.target.is_world_scope() {
                 if let TargetContainerScope::WorldContainer(wc) = request.target {
-                    updated_target_scope = TargetContainerScope::WorldContainer(
-                        WorldContainer {
-                            container: live_updated_target,
-                            position: wc.position.clone()
-                        }
-                    )
+                    updated_target_scope = TargetContainerScope::WorldContainer(WorldContainer {
+                        container: live_updated_target,
+                        position: wc.position.clone(),
+                    })
                 } else {
-                    return Err(ErrorWrapper::new_internal(String::from("Couldn't convert target")));
+                    return Err(ErrorWrapper::new_internal(String::from(
+                        "Couldn't convert target",
+                    )));
                 }
             } else {
                 if let TargetContainerScope::PlayerInventory(_pic) = request.target {
-                    updated_target_scope = TargetContainerScope::PlayerInventory(
-                        PlayerInventoryContainer {
-                            container: live_updated_target.clone()
-                        }
-                    )
+                    updated_target_scope =
+                        TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                            container: live_updated_target.clone(),
+                        })
                 } else {
-                    return Err(ErrorWrapper::new_internal(String::from("Couldn't convert target")));
+                    return Err(ErrorWrapper::new_internal(String::from(
+                        "Couldn't convert target",
+                    )));
                 }
             }
 
-            log::info!("Returning MoveItemBetweenResponse with {} moved, {} unmoved items", moved.len(), unmoved.len());
+            log::info!(
+                "Returning MoveItemBetweenResponse with {} moved, {} unmoved items",
+                moved.len(),
+                unmoved.len()
+            );
             response = Ok(MoveItemsResponseV2 {
                 request: request_result_copy,
                 success: true,
                 updated_scopes: UpdatedScopes {
                     source: updated_source_scope,
-                    target: updated_target_scope
+                    target: updated_target_scope,
                 },
                 unmoved: unmoved.clone(),
-                message: format!("Moved {}/{} items", moved.len(), unmoved.len())
+                message: format!("Moved {}/{} items", moved.len(), unmoved.len()),
             })
         } else {
             let move_response = move_items_to_source_position(request.clone());
-            if move_response.is_none()  {
-                return Err(ErrorWrapper::new_internal(String::from("Failed to move items to source position")));
+            if move_response.is_none() {
+                return Err(ErrorWrapper::new_internal(String::from(
+                    "Failed to move items to source position",
+                )));
             } else {
                 response = Ok(move_response.unwrap());
             }
         }
     } else {
-        return Err(ErrorWrapper::new_internal(String::from("Cannot move items. No map available.")));
+        return Err(ErrorWrapper::new_internal(String::from(
+            "Cannot move items. No map available.",
+        )));
     }
 
     // Not we've updated the target and made an updated copy of the source, we can live update the source container
@@ -510,19 +619,23 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
     match request.source {
         SourceContainerScope::WorldContainer(ref wc) => {
             live_source = level
-                .get_map_mut().unwrap()
+                .get_map_mut()
+                .unwrap()
                 .find_container_mut(&wc.container, wc.position)
                 .expect("Failed to find target container on the map");
         }
         SourceContainerScope::PlayerInventory(source) => {
             let live_player_inventory = level.get_player_mut().unwrap().get_inventory_mut();
             // Check if we're targeting the top-most container (The Player inventory)
-            if live_player_inventory.get_self_item_id() == source.container.get_self_item_id()  {
+            if live_player_inventory.get_self_item_id() == source.container.get_self_item_id() {
                 live_source = live_player_inventory;
             } else {
-                let live_source_match = live_player_inventory.get_contents_mut()
+                let live_source_match = live_player_inventory
+                    .get_contents_mut()
                     .iter_mut()
-                    .find(|c| c.get_self_item().get_id() == source.container.get_self_item().get_id())
+                    .find(|c| {
+                        c.get_self_item().get_id() == source.container.get_self_item().get_id()
+                    })
                     .expect("Failed to find source container in the Player's Inventory");
                 live_source = live_source_match;
             }
@@ -534,27 +647,30 @@ pub fn move_items(request: MoveItemsRequestV2, level: &mut Level) -> Result<Move
         *live_source = rs.updated_scopes.source.get_container().clone();
         return Ok(rs);
     } else {
-        return response
+        return response;
     }
 }
 
-pub fn build_container_choices(_source: &Container, parent_scope: TargetContainerScope, parent_position: Position) -> Result<Vec<ContainerChoice>, ErrorWrapper> {
+pub fn build_container_choices(
+    _source: &Container,
+    parent_scope: TargetContainerScope,
+    parent_position: Position,
+) -> Result<Vec<ContainerChoice>, ErrorWrapper> {
     let parent_container = parent_scope.get_container().unwrap();
     let parent_item_name = parent_scope.get_self_item().get_name();
-    let mut sub_containers = parent_container.find_subcontainer_choices(parent_scope.clone(), parent_position);
+    let mut sub_containers =
+        parent_container.find_subcontainer_choices(parent_scope.clone(), parent_position);
     // Add the parent too
-    sub_containers.push(
-        ContainerChoice {
-            container_scope: parent_scope,
-            location_name: parent_item_name
-        }
-    );
+    sub_containers.push(ContainerChoice {
+        container_scope: parent_scope,
+        location_name: parent_item_name,
+    });
 
     let mut idx = 0;
     for c in &sub_containers {
         let choice_item = c.container_scope.get_self_item();
         log::info!("{} - Available container: {}", idx, choice_item.get_name());
-        idx +=1;
+        idx += 1;
     }
     return Ok(sub_containers);
 }
@@ -583,7 +699,10 @@ pub fn build_container_choices(_source: &Container, parent_scope: TargetContaine
 
 #[cfg(test)]
 mod tests {
-    use crate::engine::event::container::{MoveItemsRequestV2, PlayerInventoryContainer, PlayerInventoryItemPosition, SourceContainerScope, TargetContainerScope, WorldContainer, WorldContainerItemPosition};
+    use crate::engine::event::container::{
+        MoveItemsRequestV2, PlayerInventoryContainer, PlayerInventoryItemPosition,
+        SourceContainerScope, TargetContainerScope, WorldContainer, WorldContainerItemPosition,
+    };
     use crate::error::errors::ErrorType;
     use std::collections::HashMap;
 
@@ -593,11 +712,11 @@ mod tests {
     use crate::character::characters::Characters;
     use crate::engine::container_util::move_items;
     use crate::engine::level::Level;
+    use crate::map::Tiles;
     use crate::map::objects::container::{Container, ContainerType};
     use crate::map::objects::items::Item;
-    use crate::map::position::{build_square_area, Position};
+    use crate::map::position::{Position, build_square_area};
     use crate::map::tile::TileType;
-    use crate::map::Tiles;
 
     fn build_test_level(container_position: Position, area_container: Container) -> Level {
         let tile_library = crate::map::tile::build_library();
@@ -610,20 +729,28 @@ mod tests {
         area_containers.insert(container_position.clone(), area_container);
         let map = crate::map::Map {
             area: map_area,
-            tiles : Tiles { tiles : vec![
-                vec![ wall.clone(), wall.clone(), wall.clone() ],
-                vec![ wall.clone(), rom.clone(), wall.clone() ],
-                vec![ wall.clone(), wall.clone(), wall.clone() ],
-            ]},
+            tiles: Tiles {
+                tiles: vec![
+                    vec![wall.clone(), wall.clone(), wall.clone()],
+                    vec![wall.clone(), rom.clone(), wall.clone()],
+                    vec![wall.clone(), wall.clone(), wall.clone()],
+                ],
+            },
             rooms: Vec::new(),
-            containers: area_containers
+            containers: area_containers,
         };
 
         let player_pattern_result = CharacterPattern::new_player();
-        assert!(player_pattern_result.is_ok(), "Failed to build player CharacterPattern!");
-        let player =  CharacterBuilder::new(player_pattern_result.unwrap())
+        assert!(
+            player_pattern_result.is_ok(),
+            "Failed to build player CharacterPattern!"
+        );
+        let player = CharacterBuilder::new(player_pattern_result.unwrap())
             .build(String::from("Test Player"));
-        return  Level { map: Some(map) , characters: Characters::new( Some(player), Vec::new())  };
+        return Level {
+            map: Some(map),
+            characters: Characters::new(Some(player), Vec::new()),
+        };
     }
 
     fn build_player_test_level() -> Level {
@@ -634,39 +761,95 @@ mod tests {
         let map_area = build_square_area(map_pos, 3);
         let map = crate::map::Map {
             area: map_area,
-            tiles : Tiles { tiles : vec![
-                vec![ wall.clone(), wall.clone(), wall.clone() ],
-                vec![ wall.clone(), rom.clone(), wall.clone() ],
-                vec![ wall.clone(), wall.clone(), wall.clone() ],
-            ]},
+            tiles: Tiles {
+                tiles: vec![
+                    vec![wall.clone(), wall.clone(), wall.clone()],
+                    vec![wall.clone(), rom.clone(), wall.clone()],
+                    vec![wall.clone(), wall.clone(), wall.clone()],
+                ],
+            },
             rooms: Vec::new(),
-            containers: HashMap::new()
+            containers: HashMap::new(),
         };
         let player_pattern_result = CharacterPattern::new_player();
-        assert!(player_pattern_result.is_ok(), "Failed to build player CharacterPattern!");
-        let player =  CharacterBuilder::new(player_pattern_result.unwrap())
+        assert!(
+            player_pattern_result.is_ok(),
+            "Failed to build player CharacterPattern!"
+        );
+        let player = CharacterBuilder::new(player_pattern_result.unwrap())
             .build(String::from("Test Player"));
-        return  Level { map: Some(map) , characters: Characters::new( Some(player), Vec::new())  };
+        return Level {
+            map: Some(map),
+            characters: Characters::new(Some(player), Vec::new()),
+        };
     }
 
     fn validate_player_inventory(player_inventory: &Container) {
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
-        assert_eq!("Bag", player_inventory_contents.get(0).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Bag",
+            player_inventory_contents
+                .get(0)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
 
         let bag = player_inventory_contents.get(0).unwrap().clone();
         let bag_contents = bag.get_contents();
         assert_eq!(2, bag_contents.len());
-        assert_eq!("Carton", bag_contents.get(0).unwrap().get_self_item().get_name());
-        assert_eq!("Bronze Bar", bag_contents.get(1).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Carton",
+            bag_contents.get(0).unwrap().get_self_item().get_name()
+        );
+        assert_eq!(
+            "Bronze Bar",
+            bag_contents.get(1).unwrap().get_self_item().get_name()
+        );
 
-        assert_eq!("Test Item 1", player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-        assert_eq!("Test Item 2", player_inventory_contents.get(2).unwrap().get_self_item().get_name());
-        assert_eq!("Test Item 3", player_inventory_contents.get(3).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Test Item 1",
+            player_inventory_contents
+                .get(1)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
+        assert_eq!(
+            "Test Item 2",
+            player_inventory_contents
+                .get(2)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
+        assert_eq!(
+            "Test Item 3",
+            player_inventory_contents
+                .get(3)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
 
         // AND so on until item 60
-        assert_eq!("Test Item 60", player_inventory_contents.get(60).unwrap().get_self_item().get_name());
-        assert_eq!("Steel Arming Sword", player_inventory_contents.get(61).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Test Item 60",
+            player_inventory_contents
+                .get(60)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
+        assert_eq!(
+            "Steel Arming Sword",
+            player_inventory_contents
+                .get(61)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
     }
 
     #[test]
@@ -674,9 +857,33 @@ mod tests {
     // A1. Within a WorldContainer - Moving items/containers into another container
     fn MoveItems_A1_WorldContainer_MoveItemsToAnotherContainer() {
         // GIVEN a World Container Chest containing 2 containers and 2 items
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         let item1 = Container::wrap(Item::with_defaults(String::from("Test Item 1"), 1.0, 600));
         let item2 = Container::wrap(Item::with_defaults(String::from("Test Item 2"), 1.0, 600));
 
@@ -684,35 +891,31 @@ mod tests {
             container1.clone(),
             container2.clone(),
             item1.clone(),
-            item2.clone()
+            item2.clone(),
         ]);
         assert_eq!(4, chest.get_total_count());
 
         // And we want to move Container 1 and Item 1 into Container 2
         let to_move = vec![
             container1.get_self_item().clone(),
-            item1.get_self_item().clone()
+            item1.get_self_item().clone(),
         ];
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         // AND all of this is present in a level
         let mut level = build_test_level(container_pos.clone(), chest.clone());
 
         // WHEN we call to these into container 2
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainer(
-                WorldContainer {
-                    container: container2.clone(),
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainer(WorldContainer {
+                container: container2.clone(),
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -727,7 +930,10 @@ mod tests {
 
             // And the 'target' (Container 2) container will have the item now
             let target_container = &request.target.get_container().unwrap();
-            let updated_target = level.get_map_mut().unwrap().find_container_mut(target_container, container_pos);
+            let updated_target = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(target_container, container_pos);
             if let Some(c) = updated_target {
                 // There should be 2 items in container
                 assert_eq!(2, c.get_total_count());
@@ -740,7 +946,10 @@ mod tests {
             }
 
             // AND The map 'source' container will have the item removed
-            let updated_source = level.get_map_mut().unwrap().find_container_mut(&request.source.get_container(), container_pos);
+            let updated_source = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(&request.source.get_container(), container_pos);
             if let Some(c) = updated_source {
                 // There should be 2 items in to root container's top level
                 assert_eq!(2, c.get_top_level_count());
@@ -768,23 +977,71 @@ mod tests {
         // Our container Hierarchy should now be
         //  Chest -> Bag -> Carton
         // Chest contents: [Test Item 1, Test Container 1]
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 1000000);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            1000000,
+        );
         // AND each of them contain some other items
         let item1 = Container::wrap(Item::with_defaults(String::from("Test Item 1"), 1.0, 100));
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         chest.push(vec![item1.clone(), container1.clone()]);
 
         // Bag contents: [Test Item 2, Test Container 2]
-        let mut bag = Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 5.0, 1, ContainerType::OBJECT, 600);
+        let mut bag = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            5.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         let item2 = Container::wrap(Item::with_defaults(String::from("Test Item 2"), 1.0, 100));
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         bag.push(vec![item2.clone(), container2.clone()]);
 
         // Carton contents: [Test Item 3, Test Container 3]
-        let mut carton = Container::new(Uuid::new_v4(), "Carton".to_owned(), 'X', 5.0, 1, ContainerType::OBJECT, 50);
+        let mut carton = Container::new(
+            Uuid::new_v4(),
+            "Carton".to_owned(),
+            'X',
+            5.0,
+            1,
+            ContainerType::OBJECT,
+            50,
+        );
         let item3 = Container::wrap(Item::with_defaults(String::from("Test Item 3"), 1.0, 100));
         // The container has to be small enough to fit in the Bag
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         carton.push(vec![item3.clone(), container3.clone()]);
 
         bag.push(vec![carton.clone()]);
@@ -800,21 +1057,20 @@ mod tests {
         // WHEN we call to move items
         // - from the lowest container (Carton's Test Iem 3 and Test Container 3)
         // - into the parent container (Bag)
-        let to_move = vec![item3.get_self_item().clone(), container3.get_self_item().clone()];
+        let to_move = vec![
+            item3.get_self_item().clone(),
+            container3.get_self_item().clone(),
+        ];
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: carton.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainer(
-                WorldContainer {
-                    container: bag.clone(),
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: carton.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainer(WorldContainer {
+                container: bag.clone(),
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
         let result = move_items(request.clone(), &mut level);
 
@@ -827,13 +1083,26 @@ mod tests {
             assert_eq!(0, response.unmoved.len());
 
             // And the response should return a copy of the updated source container
-            assert_eq!(response.updated_scopes.source.get_self_item().get_id(), carton.get_self_item().get_id());
+            assert_eq!(
+                response.updated_scopes.source.get_self_item().get_id(),
+                carton.get_self_item().get_id()
+            );
             // the carton should now be empty
-            assert_eq!(0, response.updated_scopes.source.get_container().get_top_level_count());
+            assert_eq!(
+                0,
+                response
+                    .updated_scopes
+                    .source
+                    .get_container()
+                    .get_top_level_count()
+            );
 
             // AND the map will be updated to reflect this
             // Find the Carton
-            let source_updated = level.get_map_mut().unwrap().find_container_mut(&carton, container_pos);
+            let source_updated = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(&carton, container_pos);
             // the carton should now be empty
             assert_eq!(0, source_updated.unwrap().get_top_level_count());
 
@@ -844,15 +1113,33 @@ mod tests {
             // 4. Test Item 3
             // 5. Test Container 3
             let target_container = &request.target.get_container().unwrap();
-            let mut target_updated = level.get_map_mut().unwrap().find_container_mut(target_container, container_pos);
+            let mut target_updated = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(target_container, container_pos);
             assert_eq!(5, target_updated.as_ref().unwrap().get_top_level_count());
 
             let target_contents = target_updated.as_mut().unwrap().get_contents();
-            assert_eq!(item2.get_self_item_id(), target_contents.get(0).unwrap().get_self_item_id());
-            assert_eq!(container2.get_self_item_id(), target_contents.get(1).unwrap().get_self_item_id());
-            assert_eq!(carton.get_self_item_id(), target_contents.get(2).unwrap().get_self_item_id());
-            assert_eq!(item3.get_self_item_id(), target_contents.get(3).unwrap().get_self_item_id());
-            assert_eq!(container3.get_self_item_id(), target_contents.get(4).unwrap().get_self_item_id());
+            assert_eq!(
+                item2.get_self_item_id(),
+                target_contents.get(0).unwrap().get_self_item_id()
+            );
+            assert_eq!(
+                container2.get_self_item_id(),
+                target_contents.get(1).unwrap().get_self_item_id()
+            );
+            assert_eq!(
+                carton.get_self_item_id(),
+                target_contents.get(2).unwrap().get_self_item_id()
+            );
+            assert_eq!(
+                item3.get_self_item_id(),
+                target_contents.get(3).unwrap().get_self_item_id()
+            );
+            assert_eq!(
+                container3.get_self_item_id(),
+                target_contents.get(4).unwrap().get_self_item_id()
+            );
             return;
         }
 
@@ -870,23 +1157,71 @@ mod tests {
         // Our container Hierarchy should now be
         //  Chest -> Bag -> Carton
         // Chest contents: [Test Item 1, Test Container 1]
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 1000000);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            1000000,
+        );
         // AND each of them contain some other items
         let item1 = Container::wrap(Item::with_defaults(String::from("Test Item 1"), 1.0, 100));
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         chest.push(vec![item1.clone(), container1.clone()]);
 
         // Bag contents: [Test Item 2, Test Container 2]
-        let mut bag = Container::new(Uuid::new_v4(), "Bag".to_owned(), 'X', 5.0, 1, ContainerType::OBJECT, 600);
+        let mut bag = Container::new(
+            Uuid::new_v4(),
+            "Bag".to_owned(),
+            'X',
+            5.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         let item2 = Container::wrap(Item::with_defaults(String::from("Test Item 2"), 1.0, 100));
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 600);
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            600,
+        );
         bag.push(vec![item2.clone(), container2.clone()]);
 
         // Carton contents: [Test Item 3, Test Container 3]
-        let mut carton = Container::new(Uuid::new_v4(), "Carton".to_owned(), 'X', 5.0, 1, ContainerType::OBJECT, 500);
+        let mut carton = Container::new(
+            Uuid::new_v4(),
+            "Carton".to_owned(),
+            'X',
+            5.0,
+            1,
+            ContainerType::OBJECT,
+            500,
+        );
         let item3 = Container::wrap(Item::with_defaults(String::from("Test Item 3"), 1.0, 100));
         // The container has to be small enough to fit in the Bag
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
         carton.push(vec![item3.clone(), container3.clone()]);
 
         bag.push(vec![carton.clone()]);
@@ -902,21 +1237,20 @@ mod tests {
         // WHEN we call to move items
         // - from the first child container (Bags's Test Iem 2 and Test Container 2)
         // - into the child container (Carton)
-        let to_move = vec![item2.get_self_item().clone(), container2.get_self_item().clone()];
+        let to_move = vec![
+            item2.get_self_item().clone(),
+            container2.get_self_item().clone(),
+        ];
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: bag.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainer(
-                WorldContainer {
-                    container: carton.clone(),
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: bag.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainer(WorldContainer {
+                container: carton.clone(),
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
         let result = move_items(request.clone(), &mut level);
 
@@ -930,53 +1264,160 @@ mod tests {
 
             // -- Check the response source
             // And the response should return a copy of the updated source container
-            assert_eq!(bag.get_self_item().get_id(), response.updated_scopes.source.get_self_item().get_id());
-            assert_eq!("Bag", response.updated_scopes.source.get_self_item().get_name());
+            assert_eq!(
+                bag.get_self_item().get_id(),
+                response.updated_scopes.source.get_self_item().get_id()
+            );
+            assert_eq!(
+                "Bag",
+                response.updated_scopes.source.get_self_item().get_name()
+            );
             // the Bag should now have 1 item inside (The Carton)
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(1, updated_source_contents.len());
-            assert_eq!("Carton", updated_source_contents.get(0).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // -- Check the response target
             // And the response should return a copy of the updated target container (the Carton)
-            assert_eq!("Carton", response.updated_scopes.target.get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                response.updated_scopes.target.get_self_item().get_name()
+            );
             // the Carton should now have 4 items inside:
             // Test Item 3
             // Test Container 3
             // Test Item 2 (moved)
             // Test Container 2 (moved)
-            assert_eq!(4, response.updated_scopes.target.get_container().unwrap().get_top_level_count());
-            let updated_target_contents = response.updated_scopes.target.get_container().unwrap().get_contents().clone();
-            assert_eq!("Test Item 3", updated_target_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_target_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", updated_target_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", updated_target_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                4,
+                response
+                    .updated_scopes
+                    .target
+                    .get_container()
+                    .unwrap()
+                    .get_top_level_count()
+            );
+            let updated_target_contents = response
+                .updated_scopes
+                .target
+                .get_container()
+                .unwrap()
+                .get_contents()
+                .clone();
+            assert_eq!(
+                "Test Item 3",
+                updated_target_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_target_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                updated_target_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                updated_target_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the map will be updated to reflect this
             // -- Check the map source
-            let source_updated = level.get_map_mut().unwrap().find_container_mut(&bag, container_pos).expect("Failed to find source container on the map");
-            assert_eq!(bag.get_self_item().get_id(), source_updated.get_self_item().get_id());
+            let source_updated = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(&bag, container_pos)
+                .expect("Failed to find source container on the map");
+            assert_eq!(
+                bag.get_self_item().get_id(),
+                source_updated.get_self_item().get_id()
+            );
             assert_eq!("Bag", source_updated.get_self_item().get_name());
             // the Bag should now have 1 item inside (The Carton)
             let updated_source_contents = source_updated.get_contents();
             assert_eq!(1, updated_source_contents.len());
-            assert_eq!("Carton", updated_source_contents.get(0).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // -- Check the map target
-            let target_updated = level.get_map_mut().unwrap().find_container_mut(&carton, container_pos).expect("Failed to find target container on the map");
+            let target_updated = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(&carton, container_pos)
+                .expect("Failed to find target container on the map");
             assert_eq!(4, target_updated.get_top_level_count());
             let updated_target_contents = target_updated.get_contents().clone();
-            assert_eq!("Test Item 3", updated_target_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_target_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", updated_target_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", updated_target_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 3",
+                updated_target_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_target_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                updated_target_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                updated_target_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return;
         }
 
         // Fail if we don't hit our logic
         assert!(false);
-
 
         // Fail if we don't hit our logic
         assert!(false);
@@ -988,20 +1429,86 @@ mod tests {
     fn MoveItems_A4_WorldContainer_MoveItemsToBottom() {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         // Clone everything before moving
-        let to_move = vec![container1.get_self_item().clone(), container2.get_self_item().clone()];
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        let to_move = vec![
+            container1.get_self_item().clone(),
+            container2.get_self_item().clone(),
+        ];
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         let mut level = build_test_level(container_pos, chest.clone());
 
@@ -1009,19 +1516,15 @@ mod tests {
         let bottom_item_target = chest.get(5).get_self_item().clone();
         let _expected_target = bottom_item_target.clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainerItemPosition(
-                WorldContainerItemPosition {
-                    target_position_item: bottom_item_target,
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainerItemPosition(WorldContainerItemPosition {
+                target_position_item: bottom_item_target,
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1034,23 +1537,119 @@ mod tests {
             assert!(response.all_items_moved());
 
             // AND the source will have been updated, with container 1 and 2 above the bottom item
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(6, updated_source_contents.len());
-            assert_eq!("Test Container 3", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", updated_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", updated_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 3",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                updated_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                updated_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
-            let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
+            let map_source_contents = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(
+                    &response.updated_scopes.source.get_container(),
+                    container_pos,
+                )
+                .unwrap()
+                .get_contents();
             assert_eq!(6, map_source_contents.len());
-            assert_eq!("Test Container 3", map_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", map_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", map_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", map_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", map_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", map_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 3",
+                map_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                map_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                map_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                map_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                map_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                map_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
             return; // pass
         }
 
@@ -1064,20 +1663,86 @@ mod tests {
     fn MoveItems_A5_WorldContainer_MoveItemsToTop() {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         // Clone everything before moving
-        let to_move = vec![container5.get_self_item().clone(), container6.get_self_item().clone()];
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        let to_move = vec![
+            container5.get_self_item().clone(),
+            container6.get_self_item().clone(),
+        ];
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         let mut level = build_test_level(container_pos, chest.clone());
 
@@ -1085,20 +1750,16 @@ mod tests {
         let top_item_target = chest.get(0).get_self_item().clone();
         let _expected_target = top_item_target.clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainerItemPosition(
-                WorldContainerItemPosition {
-                    target_position_item: top_item_target,
-                    position: container_pos
-                }
-            ),
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainerItemPosition(WorldContainerItemPosition {
+                target_position_item: top_item_target,
+                position: container_pos,
+            }),
             // Container 5 and 6, cloned earlier
-            to_move: to_move
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1108,23 +1769,119 @@ mod tests {
             assert!(response.all_items_moved());
 
             // AND the source will have been updated, with container 1 and 2 above the top item
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(6, updated_source_contents.len());
-            assert_eq!("Test Container 5", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", updated_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", updated_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 5",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                updated_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
-            let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
+            let map_source_contents = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(
+                    &response.updated_scopes.source.get_container(),
+                    container_pos,
+                )
+                .unwrap()
+                .get_contents();
             assert_eq!(6, map_source_contents.len());
-            assert_eq!("Test Container 5", map_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", map_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", map_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", map_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", map_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", map_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 5",
+                map_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                map_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                map_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                map_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                map_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                map_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
             return; // pass
         }
 
@@ -1138,19 +1895,82 @@ mod tests {
     fn MoveItems_A6_WorldContainer_MoveItemsToMiddle() {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         // Clone everything before moving
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         let mut level = build_test_level(container_pos, chest.clone());
 
@@ -1159,19 +1979,15 @@ mod tests {
         let middle_item_target = chest.get(2).get_self_item().clone();
         let _expected_target = middle_item_target.clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainerItemPosition(
-                WorldContainerItemPosition {
-                    target_position_item: middle_item_target,
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainerItemPosition(WorldContainerItemPosition {
+                target_position_item: middle_item_target,
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1181,24 +1997,120 @@ mod tests {
             assert!(response.all_items_moved());
 
             // AND the source will have been updated, with container 1 2nd in the list (above the target middle item)
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(6, updated_source_contents.len());
-            assert_eq!("Test Container 2", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", updated_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", updated_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 2",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                updated_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                updated_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the real map source will match this response
-            let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
+            let map_source_contents = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(
+                    &response.updated_scopes.source.get_container(),
+                    container_pos,
+                )
+                .unwrap()
+                .get_contents();
             assert_eq!(6, map_source_contents.len());
-            assert_eq!("Test Container 2", map_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 1", map_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", map_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", map_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", map_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", map_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 2",
+                map_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 1",
+                map_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                map_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                map_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                map_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                map_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
             return; // pass
         }
 
@@ -1212,40 +2124,102 @@ mod tests {
     fn MoveItems_A7_WorldContainer_MovingSplitSelectionToAnotherContainer() {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         // Clone everything before moving
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         let mut level = build_test_level(container_pos, chest.clone());
 
         // WHEN we call to move container 2 and 5 (completely split selections) to the middle container (Test Container 3)
-        let to_move = vec![container2.get_self_item().clone(), container5.get_self_item().clone()];
+        let to_move = vec![
+            container2.get_self_item().clone(),
+            container5.get_self_item().clone(),
+        ];
         let container_target = chest.get(2).clone();
         let _expected_target = container_target.clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainer(
-                WorldContainer {
-                    container: container_target.clone(),
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainer(WorldContainer {
+                container: container_target.clone(),
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1256,42 +2230,136 @@ mod tests {
 
             // -- Verify response source
             // AND the source will have been updated, with container 2 and 5 missing
-            let updated_source =  response.updated_scopes.source;
+            let updated_source = response.updated_scopes.source;
             assert_eq!("Chest", updated_source.get_self_item().get_name());
             let updated_source_contents = updated_source.get_container().get_contents();
             assert_eq!(4, updated_source_contents.len());
-            assert_eq!("Test Container 1", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", updated_source_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 1",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND Test Container 3 will now contain container's 2 and 5
             let source_container_3 = updated_source_contents.get(1).unwrap();
             assert_eq!(2, source_container_3.get_contents().len());
-            assert_eq!("Test Container 2", source_container_3.get(0).get_self_item().get_name());
-            assert_eq!("Test Container 5", source_container_3.get(1).get_self_item().get_name());
+            assert_eq!(
+                "Test Container 2",
+                source_container_3.get(0).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                source_container_3.get(1).get_self_item().get_name()
+            );
 
             // -- Verify response target
             let updated_target = response.updated_scopes.target.get_container().unwrap();
-            assert_eq!("Test Container 3", updated_target.get_self_item().get_name());
+            assert_eq!(
+                "Test Container 3",
+                updated_target.get_self_item().get_name()
+            );
             assert_eq!(2, updated_target.get_contents().len());
-            assert_eq!("Test Container 2", updated_target.get(0).get_self_item().get_name());
-            assert_eq!("Test Container 5", updated_target.get(1).get_self_item().get_name());
+            assert_eq!(
+                "Test Container 2",
+                updated_target.get(0).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                updated_target.get(1).get_self_item().get_name()
+            );
 
             let map = level.get_map().unwrap();
 
             // -- Verify map source
-            let map_source_contents = map.find_container(&updated_source.get_container(), container_pos).unwrap().get_contents();
+            let map_source_contents = map
+                .find_container(&updated_source.get_container(), container_pos)
+                .unwrap()
+                .get_contents();
             assert_eq!(4, map_source_contents.len());
-            assert_eq!("Test Container 1", map_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", map_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", map_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", map_source_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 1",
+                map_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                map_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                map_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                map_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
-            let map_target_contents = map.find_container(&response.updated_scopes.target.get_container().unwrap(), container_pos).unwrap().get_contents();
+            let map_target_contents = map
+                .find_container(
+                    &response.updated_scopes.target.get_container().unwrap(),
+                    container_pos,
+                )
+                .unwrap()
+                .get_contents();
             assert_eq!(2, map_target_contents.len());
-            assert_eq!("Test Container 2", map_target_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", map_target_contents.get(1).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 2",
+                map_target_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                map_target_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -1306,40 +2374,102 @@ mod tests {
     fn MoveItems_A8_WorldContainer_MovingSplitSelectionToSpot() {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
 
         // Clone everything before moving
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
 
         let mut level = build_test_level(container_pos, chest.clone());
 
         // WHEN we call to move container 2 and 5 (completely split selections) to the middle of the list (Container 3's location)
-        let to_move = vec![container2.get_self_item().clone(), container5.get_self_item().clone()];
+        let to_move = vec![
+            container2.get_self_item().clone(),
+            container5.get_self_item().clone(),
+        ];
         let middle_item_target = chest.get(2).get_self_item().clone();
         let _expected_target = middle_item_target.clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos
-                }
-            ),
-            target: TargetContainerScope::WorldContainerItemPosition(
-                WorldContainerItemPosition {
-                    target_position_item: middle_item_target,
-                    position: container_pos
-                }
-            ),
-            to_move: to_move
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos,
+            }),
+            target: TargetContainerScope::WorldContainerItemPosition(WorldContainerItemPosition {
+                target_position_item: middle_item_target,
+                position: container_pos,
+            }),
+            to_move: to_move,
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1349,24 +2479,120 @@ mod tests {
             assert!(response.all_items_moved());
 
             // AND the source will have been updated, with container 1 2nd in the list (above the target middle item)
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(6, updated_source_contents.len());
-            assert_eq!("Test Container 1", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", updated_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", updated_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", updated_source_contents.get(5).unwrap().get_self_item().get_name());
-            
+            assert_eq!(
+                "Test Container 1",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                updated_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                updated_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+
             // AND the real map source will match this response
-            let map_source_contents = level.get_map_mut().unwrap().find_container_mut(&response.updated_scopes.source.get_container(), container_pos).unwrap().get_contents();
+            let map_source_contents = level
+                .get_map_mut()
+                .unwrap()
+                .find_container_mut(
+                    &response.updated_scopes.source.get_container(),
+                    container_pos,
+                )
+                .unwrap()
+                .get_contents();
             assert_eq!(6, map_source_contents.len());
-            assert_eq!("Test Container 1", map_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 2", map_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 5", map_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 3", map_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 4", map_source_contents.get(4).unwrap().get_self_item().get_name());
-            assert_eq!("Test Container 6", map_source_contents.get(5).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Container 1",
+                map_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                map_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                map_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                map_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                map_source_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                map_source_contents
+                    .get(5)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
             return; // pass
         }
 
@@ -1386,7 +2612,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         let bag = player_inventory_contents.get(0).unwrap().clone();
 
         // WHEN we call to move test items 1,2,and 3 into the Bag
@@ -1394,21 +2620,17 @@ mod tests {
         let test_item_2 = player_inventory_contents.get(2).unwrap().clone();
         let test_item_3 = player_inventory_contents.get(3).unwrap().clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
-            target: TargetContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: bag.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
+            target: TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: bag.clone(),
+            }),
             to_move: vec![
                 test_item_1.get_self_item().clone(),
                 test_item_2.get_self_item().clone(),
-                test_item_3.get_self_item().clone()
-            ]
+                test_item_3.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1421,37 +2643,146 @@ mod tests {
             assert!(response.all_items_moved());
 
             // AND the source will have been updated, with test items 1-3 moved out
-            let updated_source_contents = response.updated_scopes.source.get_container().get_contents();
+            let updated_source_contents = response
+                .updated_scopes
+                .source
+                .get_container()
+                .get_contents();
             assert_eq!(59, updated_source_contents.len());
             // The top items are now Bag and then items 4-60
-            assert_eq!("Bag", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 4", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 5", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 6", updated_source_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", updated_source_contents.get(57).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_source_contents.get(58).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 4",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 5",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 6",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                updated_source_contents
+                    .get(57)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_source_contents
+                    .get(58)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the real Player's inventory (the source) should be updated as well
             let real_player_inventory = level.get_player().unwrap().get_inventory();
             // The top items are now Bag and then items 4-60
-            assert_eq!("Bag", real_player_inventory.get(0).get_self_item().get_name());
-            assert_eq!("Test Item 4", real_player_inventory.get(1).get_self_item().get_name());
-            assert_eq!("Test Item 5", real_player_inventory.get(2).get_self_item().get_name());
-            assert_eq!("Test Item 6", real_player_inventory.get(3).get_self_item().get_name());
-            assert_eq!("Test Item 60", real_player_inventory.get(57).get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_player_inventory.get(58).get_self_item().get_name());
-
+            assert_eq!(
+                "Bag",
+                real_player_inventory.get(0).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Item 4",
+                real_player_inventory.get(1).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Item 5",
+                real_player_inventory.get(2).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Item 6",
+                real_player_inventory.get(3).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                real_player_inventory.get(57).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_player_inventory.get(58).get_self_item().get_name()
+            );
 
             // AND the real Bag within the Player's inventory should match the response above
-            let real_updated_bag_contents = real_player_inventory.get_contents().iter().find(|c| c.get_self_item().get_id() == request.target.get_container().unwrap().get_self_item().get_id())
+            let real_updated_bag_contents = real_player_inventory
+                .get_contents()
+                .iter()
+                .find(|c| {
+                    c.get_self_item().get_id()
+                        == request
+                            .target
+                            .get_container()
+                            .unwrap()
+                            .get_self_item()
+                            .get_id()
+                })
                 .expect("Failed to find target container in the Player's Inventory")
                 .get_contents();
             assert_eq!(5, real_updated_bag_contents.len());
-            assert_eq!("Carton", real_updated_bag_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Bronze Bar", real_updated_bag_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 1", real_updated_bag_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", real_updated_bag_contents.get(3).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", real_updated_bag_contents.get(4).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                real_updated_bag_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bronze Bar",
+                real_updated_bag_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                real_updated_bag_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_updated_bag_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                real_updated_bag_contents
+                    .get(4)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -1472,15 +2803,21 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
 
         // AND we have a Bag in the inventory that contains a Carton and Bronze Bar
         let bag = player_inventory_contents.get(0).unwrap().clone();
         let bag_contents = bag.get_contents();
         // Assert source size
         assert_eq!(2, bag_contents.len());
-        assert_eq!("Carton", bag_contents.get(0).unwrap().get_self_item().get_name());
-        assert_eq!("Bronze Bar", bag_contents.get(1).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Carton",
+            bag_contents.get(0).unwrap().get_self_item().get_name()
+        );
+        assert_eq!(
+            "Bronze Bar",
+            bag_contents.get(1).unwrap().get_self_item().get_name()
+        );
 
         // Assert target size (top-level player inventory size)
         assert_eq!(62, player_inventory.get_contents().len());
@@ -1491,20 +2828,16 @@ mod tests {
         let carton = bag_contents.get(0).unwrap().clone();
         let bronze_bar = bag_contents.get(1).unwrap().clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: bag.clone()
-                }
-            ),
-            target: TargetContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: bag.clone(),
+            }),
+            target: TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
             to_move: vec![
                 carton.get_self_item().clone(),
-                bronze_bar.get_self_item().clone()
-            ]
+                bronze_bar.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1521,27 +2854,75 @@ mod tests {
 
             // The target (inventory root) should have 2 more items
             let updated_target = response.updated_scopes.target;
-            assert_eq!("Test Player's Inventory", updated_target.get_self_item().get_name());
-            assert_eq!(64, updated_target.get_container().unwrap().get_contents().len());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_target.get_self_item().get_name()
+            );
+            assert_eq!(
+                64,
+                updated_target.get_container().unwrap().get_contents().len()
+            );
 
             let real_player_inventory = level.get_player().unwrap().get_inventory();
             let real_player_inventory_contents = real_player_inventory.get_contents();
             assert_eq!(64, real_player_inventory_contents.len());
 
             // The top items are unchanged (Bag, Test Item 1, 2, etc)
-            assert_eq!("Bag", real_player_inventory_contents.get(0).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
             // And the real Bag is now empty
             let bag = real_player_inventory_contents.get(0).unwrap().clone();
             let bag_contents = bag.get_contents();
             assert_eq!(0, bag_contents.len());
             // And everything following that is the test items..
-            assert_eq!("Test Item 1", real_player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", real_player_inventory_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", real_player_inventory_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                real_player_inventory_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_player_inventory_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                real_player_inventory_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // And finally, at the bottom of the container are the Carton and Bronze Bar we moved
-            assert_eq!("Carton", real_player_inventory_contents.get(62).unwrap().get_self_item().get_name());
-            assert_eq!("Bronze Bar", real_player_inventory_contents.get(63).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                real_player_inventory_contents
+                    .get(62)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bronze Bar",
+                real_player_inventory_contents
+                    .get(63)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -1562,15 +2943,21 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
 
         // AND we have a Bag in the inventory that contains a Carton and Bronze Bar
         let bag = player_inventory_contents.get(0).unwrap().clone();
         let bag_contents = bag.get_contents();
         // Assert source size
         assert_eq!(2, bag_contents.len());
-        assert_eq!("Carton", bag_contents.get(0).unwrap().get_self_item().get_name());
-        assert_eq!("Bronze Bar", bag_contents.get(1).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Carton",
+            bag_contents.get(0).unwrap().get_self_item().get_name()
+        );
+        assert_eq!(
+            "Bronze Bar",
+            bag_contents.get(1).unwrap().get_self_item().get_name()
+        );
 
         // AND GIVEN the hierarchy of:
         // Inventory -> Bag -> Carton
@@ -1580,19 +2967,13 @@ mod tests {
         let carton = bag_contents.get(0).unwrap().clone();
         let bronze_bar = bag_contents.get(1).unwrap().clone();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: bag.clone()
-                }
-            ),
-            target: TargetContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: carton.clone()
-                }
-            ),
-            to_move: vec![
-                bronze_bar.get_self_item().clone()
-            ]
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: bag.clone(),
+            }),
+            target: TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: carton.clone(),
+            }),
+            to_move: vec![bronze_bar.get_self_item().clone()],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1605,24 +2986,50 @@ mod tests {
             let updated_source = response.updated_scopes.source;
             assert_eq!("Bag", updated_source.get_self_item().get_name());
             assert_eq!(1, updated_source.get_container().get_contents().len());
-            assert_eq!("Carton", updated_source.get_container().get_contents().get(0).unwrap().get_name());
+            assert_eq!(
+                "Carton",
+                updated_source
+                    .get_container()
+                    .get_contents()
+                    .get(0)
+                    .unwrap()
+                    .get_name()
+            );
 
             // -- Validate response target
             let updated_target = response.updated_scopes.target;
             assert_eq!("Carton", updated_target.get_container().unwrap().get_name());
-            assert_eq!(2, updated_target.get_container().unwrap().get_contents().len());
-            assert_eq!("Tin Bar", updated_target.get_container().unwrap().get(0).get_name());
-            assert_eq!("Bronze Bar", updated_target.get_container().unwrap().get(1).get_name());
+            assert_eq!(
+                2,
+                updated_target.get_container().unwrap().get_contents().len()
+            );
+            assert_eq!(
+                "Tin Bar",
+                updated_target.get_container().unwrap().get(0).get_name()
+            );
+            assert_eq!(
+                "Bronze Bar",
+                updated_target.get_container().unwrap().get(1).get_name()
+            );
 
             // -- Validate map source (The Bag)
             let player = level.get_player().unwrap();
-            let real_source = player.get_inventory().find(bag.get_self_item()).expect("Failed to find real source container");
+            let real_source = player
+                .get_inventory()
+                .find(bag.get_self_item())
+                .expect("Failed to find real source container");
             assert_eq!("Bag", real_source.get_name());
             assert_eq!(1, real_source.get_contents().len());
-            assert_eq!("Carton", real_source.get_contents().get(0).unwrap().get_name());
+            assert_eq!(
+                "Carton",
+                real_source.get_contents().get(0).unwrap().get_name()
+            );
 
             // -- Validate map target (The Carton)
-            let real_target = player.get_inventory().find(carton.get_self_item()).expect("Failed to find real source container");
+            let real_target = player
+                .get_inventory()
+                .find(carton.get_self_item())
+                .expect("Failed to find real source container");
             assert_eq!("Carton", real_target.get_name());
             assert_eq!(2, real_target.get_contents().len());
             assert_eq!("Tin Bar", real_target.get(0).get_name());
@@ -1647,7 +3054,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
 
         let test_item_1 = player_inventory_contents.get(1).unwrap();
@@ -1660,20 +3067,18 @@ mod tests {
         // To the bottom item's location
         let bottom_position_item = player_inventory_contents.get(61).unwrap().get_self_item();
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
             target: TargetContainerScope::PlayerInventoryItemPosition(
                 PlayerInventoryItemPosition {
-                    target_position_item: bottom_position_item.clone()
-                }
+                    target_position_item: bottom_position_item.clone(),
+                },
             ),
             to_move: vec![
                 test_item_1.get_self_item().clone(),
-                test_item_2.get_self_item().clone()
-            ]
+                test_item_2.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1686,45 +3091,134 @@ mod tests {
             let updated_source = response.updated_scopes.source;
             let updated_source_contents = updated_source.get_container().get_contents();
             assert!(updated_source.is_player_scope());
-            assert_eq!("Test Player's Inventory", updated_source.get_self_item().get_name());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_source.get_self_item().get_name()
+            );
             // AND it's size should be unchanged
             assert_eq!(62, updated_source_contents.len());
 
             // AND the top of the source should now be Bag, then Test item 3 onwards
-            assert_eq!("Bag", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 4", updated_source_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 4",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 1 and 2 above the last item in the source
-            assert_eq!("Test Item 1", updated_source_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", updated_source_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_source_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                updated_source_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                updated_source_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_source_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the updated target should be the item we specified earlier
             let updated_target = response.updated_scopes.target;
             assert!(updated_target.is_targeting_item_position());
-            assert_eq!("Steel Arming Sword", updated_target.get_self_item().get_name());
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_target.get_self_item().get_name()
+            );
 
             // AND the real player inventory in the level should match this
             let real_player_inventory = level.get_player().unwrap().get_inventory();
             let real_player_inventory_contents = real_player_inventory.get_contents();
             assert_eq!(62, real_player_inventory_contents.len());
             // AND the top of the inventory should now be Bag, then Test item 3 onwards
-            assert_eq!("Bag", real_player_inventory_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", real_player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 4", real_player_inventory_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                real_player_inventory_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 4",
+                real_player_inventory_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 1 and 2 above the last item in the inventory
-            assert_eq!("Test Item 1", real_player_inventory_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", real_player_inventory_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_player_inventory_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                real_player_inventory_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_player_inventory_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_player_inventory_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
         // Fail if we don't hit our logic
         assert!(false)
     }
-
 
     #[test]
     #[allow(non_snake_case)]
@@ -1738,7 +3232,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
 
         // WHEN we call to move
@@ -1751,20 +3245,18 @@ mod tests {
         let top_position_item = player_inventory_contents.get(0).unwrap().get_self_item();
 
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
             target: TargetContainerScope::PlayerInventoryItemPosition(
                 PlayerInventoryItemPosition {
-                    target_position_item: top_position_item.clone()
-                }
+                    target_position_item: top_position_item.clone(),
+                },
             ),
             to_move: vec![
                 test_item_59.get_self_item().clone(),
-                test_item_60.get_self_item().clone()
-            ]
+                test_item_60.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1777,20 +3269,72 @@ mod tests {
             let updated_source = response.updated_scopes.source;
             let updated_source_contents = updated_source.get_container().get_contents();
             assert!(updated_source.is_player_scope());
-            assert_eq!("Test Player's Inventory", updated_source.get_self_item().get_name());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_source.get_self_item().get_name()
+            );
             // AND it's size should be unchanged
             assert_eq!(62, updated_source_contents.len());
 
             // AND the top of the source should now be Test item 59, 60, the Bag, and then Test Item 1 onwards
-            assert_eq!("Test Item 59", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Bag", updated_source_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 1", updated_source_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bag",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                updated_source_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 57, 58, and the Arming sword as the last items in the container
-            assert_eq!("Test Item 57", updated_source_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 58", updated_source_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_source_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 57",
+                updated_source_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 58",
+                updated_source_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_source_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the updated target should be the item we specified earlier
             let updated_target = response.updated_scopes.target;
@@ -1802,15 +3346,64 @@ mod tests {
             let real_player_inventory_contents = real_player_inventory.get_contents();
             assert_eq!(62, real_player_inventory_contents.len());
             // AND the top of the inventory should now be Bag, then Test item 3 onwards
-            assert_eq!("Test Item 59", real_player_inventory_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", real_player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Bag", real_player_inventory_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 1", real_player_inventory_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                real_player_inventory_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                real_player_inventory_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                real_player_inventory_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 57, 58, and the Arming sword as the last items in the container
-            assert_eq!("Test Item 57", real_player_inventory_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 58", real_player_inventory_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_player_inventory_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 57",
+                real_player_inventory_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 58",
+                real_player_inventory_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_player_inventory_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -1830,7 +3423,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
 
         // WHEN we call to move the first item (Bag) to the middle of the container
@@ -1839,19 +3432,15 @@ mod tests {
         let middle_position_item = player_inventory_contents.get(30).unwrap().get_self_item();
 
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
             target: TargetContainerScope::PlayerInventoryItemPosition(
                 PlayerInventoryItemPosition {
-                    target_position_item: middle_position_item.clone()
-                }
+                    target_position_item: middle_position_item.clone(),
+                },
             ),
-            to_move: vec![
-                bag.get_self_item().clone()
-            ]
+            to_move: vec![bag.get_self_item().clone()],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1864,25 +3453,91 @@ mod tests {
             let updated_source = response.updated_scopes.source;
             let updated_source_contents = updated_source.get_container().get_contents();
             assert!(updated_source.is_player_scope());
-            assert_eq!("Test Player's Inventory", updated_source.get_self_item().get_name());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_source.get_self_item().get_name()
+            );
             // AND it's size should be unchanged
             assert_eq!(62, updated_source_contents.len());
 
             // AND the top of the source should now be Test item 1, 2, onwards
-            assert_eq!("Test Item 1", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", updated_source_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND right in the middle should be the Bag and then Test Item 30 and Test Item 31
             // As moving moves the Bag above the target (Test Item 30)
-            assert_eq!("Bag", updated_source_contents.get(29).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 30", updated_source_contents.get(30).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 31", updated_source_contents.get(31).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                updated_source_contents
+                    .get(29)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 30",
+                updated_source_contents
+                    .get(30)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 31",
+                updated_source_contents
+                    .get(31)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 59, 60, and the Arming sword as the last items in the container
-            assert_eq!("Test Item 59", updated_source_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", updated_source_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_source_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                updated_source_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                updated_source_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_source_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the updated target should be the item we specified earlier
             let updated_target = response.updated_scopes.target;
@@ -1895,20 +3550,83 @@ mod tests {
             assert_eq!(62, real_player_inventory_contents.len());
 
             // AND the top of the inventory should now be Test item 1, 2, onwards
-            assert_eq!("Test Item 1", real_player_inventory_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", real_player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", real_player_inventory_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                real_player_inventory_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_player_inventory_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                real_player_inventory_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND right in the middle should be the Bag and then Test Item 30 and Test Item 31
             // As moving moves the Bag above the target (Test Item 30)
-            assert_eq!("Bag", real_player_inventory_contents.get(29).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 30", real_player_inventory_contents.get(30).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 31", real_player_inventory_contents.get(31).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents
+                    .get(29)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 30",
+                real_player_inventory_contents
+                    .get(30)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 31",
+                real_player_inventory_contents
+                    .get(31)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Iem 59, 60, and the Arming sword as the last items in the inventory
-            assert_eq!("Test Item 59", real_player_inventory_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", real_player_inventory_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_player_inventory_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                real_player_inventory_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                real_player_inventory_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_player_inventory_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -1929,7 +3647,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
 
         // WHEN we call to move a split selection of:
@@ -1940,26 +3658,25 @@ mod tests {
         assert_eq!("Test Item 1", test_item_1.get_self_item().get_name());
 
         let steel_arming_sword = player_inventory_contents.get(61).unwrap();
-        assert_eq!("Steel Arming Sword", steel_arming_sword.get_self_item().get_name());
+        assert_eq!(
+            "Steel Arming Sword",
+            steel_arming_sword.get_self_item().get_name()
+        );
 
         let bag = player_inventory_contents.get(0).unwrap();
         assert_eq!("Bag", bag.get_self_item().get_name());
 
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
-            target: TargetContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: bag.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
+            target: TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: bag.clone(),
+            }),
             to_move: vec![
                 test_item_1.get_self_item().clone(),
-                steel_arming_sword.get_self_item().clone()
-            ]
+                steel_arming_sword.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -1971,7 +3688,10 @@ mod tests {
             // -- Validate response source
             let updated_source = response.updated_scopes.source;
             assert_eq!(60, updated_source.get_container().get_contents().len());
-            assert_eq!("Test Player's Inventory", updated_source.get_self_item().get_name());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_source.get_self_item().get_name()
+            );
 
             // And the first few items in the inventory will now be:
             // Bag
@@ -1982,40 +3702,116 @@ mod tests {
             assert_eq!("Test Item 2", test_item_2.get_self_item().get_name());
 
             // And the last few items will be there apart from the Sword
-            assert_eq!("Test Item 59", updated_source.get_container().get(58).get_self_item().get_name());
-            assert_eq!("Test Item 60", updated_source.get_container().get(59).get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                updated_source
+                    .get_container()
+                    .get(58)
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                updated_source
+                    .get_container()
+                    .get(59)
+                    .get_self_item()
+                    .get_name()
+            );
 
             // -- Validate response target
             let updated_target = response.updated_scopes.target;
             assert_eq!("Bag", updated_target.get_self_item().get_name());
-            assert_eq!(4, updated_target.get_container().unwrap().get_contents().len());
+            assert_eq!(
+                4,
+                updated_target.get_container().unwrap().get_contents().len()
+            );
             let updated_target_contents = updated_target.get_container().unwrap();
-            assert_eq!("Carton", updated_target_contents.get(0).get_self_item().get_name());
-            assert_eq!("Bronze Bar", updated_target_contents.get(1).get_self_item().get_name());
-            assert_eq!("Test Item 1", updated_target_contents.get(2).get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_target_contents.get(3).get_self_item().get_name());
-
+            assert_eq!(
+                "Carton",
+                updated_target_contents.get(0).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Bronze Bar",
+                updated_target_contents.get(1).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                updated_target_contents.get(2).get_self_item().get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_target_contents.get(3).get_self_item().get_name()
+            );
 
             let real_player_inventory = level.get_player().unwrap().get_inventory();
             let real_player_inventory_contents = real_player_inventory.get_contents();
             assert_eq!(60, real_player_inventory_contents.len());
             // -- Validate real inventory source
-            assert_eq!("Bag", real_player_inventory_contents.get(0).unwrap().get_name());
-            assert_eq!("Test Item 2", real_player_inventory_contents.get(1).unwrap().get_name());
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents.get(0).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_player_inventory_contents.get(1).unwrap().get_name()
+            );
 
             // And the last few items will be there apart from the Sword
-            assert_eq!("Test Item 59", real_player_inventory_contents.get(58).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", real_player_inventory_contents.get(59).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 59",
+                real_player_inventory_contents
+                    .get(58)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                real_player_inventory_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // -- Validate real inventory target
             let real_target = real_player_inventory.find(bag.get_self_item()).unwrap();
             assert_eq!(4, real_target.get_contents().len());
             assert_eq!("Bag", real_target.get_name());
             let real_target_contents = real_target.get_contents();
-            assert_eq!("Carton", real_target_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Bronze Bar", real_target_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 1", real_target_contents.get(2).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_target_contents.get(3).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Carton",
+                real_target_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bronze Bar",
+                real_target_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                real_target_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_target_contents
+                    .get(3)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -2035,7 +3831,7 @@ mod tests {
         // AND the player inventory is in the expected state
         let player_inventory = player.get_inventory();
         validate_player_inventory(player_inventory);
-        let player_inventory_contents= player_inventory.get_contents();
+        let player_inventory_contents = player_inventory.get_contents();
         assert_eq!(62, player_inventory_contents.len());
 
         // WHEN we call to move the first item (Bag) and the last (split selection)
@@ -2044,25 +3840,26 @@ mod tests {
         assert_eq!("Bag", bag.get_self_item().get_name());
 
         let steel_arming_sword = player_inventory_contents.get(61).unwrap();
-        assert_eq!("Steel Arming Sword", steel_arming_sword.get_self_item().get_name());
+        assert_eq!(
+            "Steel Arming Sword",
+            steel_arming_sword.get_self_item().get_name()
+        );
 
         let middle_position_item = player_inventory_contents.get(30).unwrap().get_self_item();
 
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: player_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: player_inventory.clone(),
+            }),
             target: TargetContainerScope::PlayerInventoryItemPosition(
                 PlayerInventoryItemPosition {
-                    target_position_item: middle_position_item.clone()
-                }
+                    target_position_item: middle_position_item.clone(),
+                },
             ),
             to_move: vec![
                 bag.get_self_item().clone(),
-                steel_arming_sword.get_self_item().clone()
-            ]
+                steel_arming_sword.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -2075,27 +3872,107 @@ mod tests {
             let updated_source = response.updated_scopes.source;
             let updated_source_contents = updated_source.get_container().get_contents();
             assert!(updated_source.is_player_scope());
-            assert_eq!("Test Player's Inventory", updated_source.get_self_item().get_name());
+            assert_eq!(
+                "Test Player's Inventory",
+                updated_source.get_self_item().get_name()
+            );
             // AND it's size should be unchanged
             assert_eq!(62, updated_source_contents.len());
 
             // AND the top of the source should now be Test item 1, 2, onwards
-            assert_eq!("Test Item 1", updated_source_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", updated_source_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", updated_source_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                updated_source_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                updated_source_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                updated_source_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND right in the middle should be:
             // Test Item 29, the Bag, the Sword, and then Test Item 30 and Test Item 31 onwards
-            assert_eq!("Test Item 29", updated_source_contents.get(28).unwrap().get_self_item().get_name());
-            assert_eq!("Bag", updated_source_contents.get(29).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", updated_source_contents.get(30).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 30", updated_source_contents.get(31).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 31", updated_source_contents.get(32).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 29",
+                updated_source_contents
+                    .get(28)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bag",
+                updated_source_contents
+                    .get(29)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                updated_source_contents
+                    .get(30)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 30",
+                updated_source_contents
+                    .get(31)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 31",
+                updated_source_contents
+                    .get(32)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Item 58, 59, and 60 at the end (at the last item, the sword, has moved above)
-            assert_eq!("Test Item 58", updated_source_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 59", updated_source_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", updated_source_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 58",
+                updated_source_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 59",
+                updated_source_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                updated_source_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND the updated target should be the item we specified earlier
             let updated_target = response.updated_scopes.target;
@@ -2108,22 +3985,99 @@ mod tests {
             assert_eq!(62, real_player_inventory_contents.len());
 
             // AND the top of the source should now be Test item 1, 2, onwards
-            assert_eq!("Test Item 1", real_player_inventory_contents.get(0).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 2", real_player_inventory_contents.get(1).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 3", real_player_inventory_contents.get(2).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 1",
+                real_player_inventory_contents
+                    .get(0)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_player_inventory_contents
+                    .get(1)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 3",
+                real_player_inventory_contents
+                    .get(2)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND right in the middle should be:
             // Test Item 29, the Bag, the Sword, and then Test Item 30 and Test Item 31 onwards
-            assert_eq!("Test Item 29", real_player_inventory_contents.get(28).unwrap().get_self_item().get_name());
-            assert_eq!("Bag", real_player_inventory_contents.get(29).unwrap().get_self_item().get_name());
-            assert_eq!("Steel Arming Sword", real_player_inventory_contents.get(30).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 30", real_player_inventory_contents.get(31).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 31", real_player_inventory_contents.get(32).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 29",
+                real_player_inventory_contents
+                    .get(28)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Bag",
+                real_player_inventory_contents
+                    .get(29)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Steel Arming Sword",
+                real_player_inventory_contents
+                    .get(30)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 30",
+                real_player_inventory_contents
+                    .get(31)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 31",
+                real_player_inventory_contents
+                    .get(32)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             // AND we should have Test Item 58, 59, and 60 at the end (at the last item, the sword, has moved above)
-            assert_eq!("Test Item 58", real_player_inventory_contents.get(59).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 59", real_player_inventory_contents.get(60).unwrap().get_self_item().get_name());
-            assert_eq!("Test Item 60", real_player_inventory_contents.get(61).unwrap().get_self_item().get_name());
+            assert_eq!(
+                "Test Item 58",
+                real_player_inventory_contents
+                    .get(59)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 59",
+                real_player_inventory_contents
+                    .get(60)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
+            assert_eq!(
+                "Test Item 60",
+                real_player_inventory_contents
+                    .get(61)
+                    .unwrap()
+                    .get_self_item()
+                    .get_name()
+            );
 
             return; // pass
         }
@@ -2139,24 +4093,95 @@ mod tests {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
         // AND this also has a player inventory
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
         let mut level = build_test_level(container_pos, chest.clone());
 
-        let player =level.get_player_mut();
+        let player = level.get_player_mut();
         let original_inventory = player.unwrap().get_inventory().clone();
         validate_player_inventory(&original_inventory);
         assert_eq!(62, original_inventory.get_contents().len());
-        assert_eq!("Bag", original_inventory.get_contents().get(0).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Bag",
+            original_inventory
+                .get_contents()
+                .get(0)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
 
         let test_item_1 = original_inventory.get_contents().get(1).unwrap().clone();
         let test_item_2 = original_inventory.get_contents().get(2).unwrap().clone();
@@ -2166,21 +4191,17 @@ mod tests {
         // WHEN we call to move Test Item 1 and 2 into the Chest (moving from the Player's Inventory into the nearby Chest)
 
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: original_inventory.clone()
-                }
-            ),
-            target: TargetContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos.clone()
-                }
-            ),
+            source: SourceContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: original_inventory.clone(),
+            }),
+            target: TargetContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos.clone(),
+            }),
             to_move: vec![
                 test_item_1.get_self_item().clone(),
-                test_item_2.get_self_item().clone()
-            ]
+                test_item_2.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -2200,14 +4221,38 @@ mod tests {
             let response_target_contents = response_target.get_contents();
             assert_eq!("Chest", response_target.get_name());
             assert_eq!(8, response_target_contents.len());
-            assert_eq!("Test Container 1", response_target_contents.get(0).unwrap().get_name());
-            assert_eq!("Test Container 2", response_target_contents.get(1).unwrap().get_name());
-            assert_eq!("Test Container 3", response_target_contents.get(2).unwrap().get_name());
-            assert_eq!("Test Container 4", response_target_contents.get(3).unwrap().get_name());
-            assert_eq!("Test Container 5", response_target_contents.get(4).unwrap().get_name());
-            assert_eq!("Test Container 6", response_target_contents.get(5).unwrap().get_name());
-            assert_eq!("Test Item 1", response_target_contents.get(6).unwrap().get_name());
-            assert_eq!("Test Item 2", response_target_contents.get(7).unwrap().get_name());
+            assert_eq!(
+                "Test Container 1",
+                response_target_contents.get(0).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                response_target_contents.get(1).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                response_target_contents.get(2).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                response_target_contents.get(3).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                response_target_contents.get(4).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                response_target_contents.get(5).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                response_target_contents.get(6).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                response_target_contents.get(7).unwrap().get_name()
+            );
 
             // -- Validate real source (Player's inventory)
             let real_player_inventory = level.get_player().unwrap().get_inventory();
@@ -2215,21 +4260,51 @@ mod tests {
             assert_eq!(60, real_player_inventory.get_contents().len());
 
             // -- Validate real target (map Chest)
-            let real_target = level.get_map_mut().unwrap().find_container(&response.updated_scopes.target.get_container().unwrap(), container_pos).unwrap();
+            let real_target = level
+                .get_map_mut()
+                .unwrap()
+                .find_container(
+                    &response.updated_scopes.target.get_container().unwrap(),
+                    container_pos,
+                )
+                .unwrap();
             assert_eq!("Chest", real_target.get_name());
             let real_target_contents = real_target.get_contents();
             assert_eq!(8, real_target_contents.len());
-            assert_eq!("Test Container 1", real_target_contents.get(0).unwrap().get_name());
-            assert_eq!("Test Container 2", real_target_contents.get(1).unwrap().get_name());
-            assert_eq!("Test Container 3", real_target_contents.get(2).unwrap().get_name());
-            assert_eq!("Test Container 4", real_target_contents.get(3).unwrap().get_name());
-            assert_eq!("Test Container 5", response_target_contents.get(4).unwrap().get_name());
-            assert_eq!("Test Container 6", real_target_contents.get(5).unwrap().get_name());
-            assert_eq!("Test Item 1", real_target_contents.get(6).unwrap().get_name());
-            assert_eq!("Test Item 2", real_target_contents.get(7).unwrap().get_name());
+            assert_eq!(
+                "Test Container 1",
+                real_target_contents.get(0).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 2",
+                real_target_contents.get(1).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 3",
+                real_target_contents.get(2).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 4",
+                real_target_contents.get(3).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 5",
+                response_target_contents.get(4).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Container 6",
+                real_target_contents.get(5).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Item 1",
+                real_target_contents.get(6).unwrap().get_name()
+            );
+            assert_eq!(
+                "Test Item 2",
+                real_target_contents.get(7).unwrap().get_name()
+            );
 
             return; // pass
-
         }
 
         assert!(false)
@@ -2242,42 +4317,109 @@ mod tests {
         // GIVEN a valid map
         // that holds a Chest containing 6 containers (Each with a unique name)
         // AND this also has a player inventory
-        let mut chest = Container::new(Uuid::new_v4(), "Chest".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container1 = Container::new(Uuid::new_v4(), "Test Container 1".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container2 = Container::new(Uuid::new_v4(), "Test Container 2".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container3 = Container::new(Uuid::new_v4(), "Test Container 3".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container4 = Container::new(Uuid::new_v4(), "Test Container 4".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container5 = Container::new(Uuid::new_v4(), "Test Container 5".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        let container6 = Container::new(Uuid::new_v4(), "Test Container 6".to_owned(), 'X', 1.0, 1, ContainerType::OBJECT, 100);
-        chest.push(vec![container1.clone(), container2.clone(), container3.clone(),  container4.clone(),  container5.clone(), container6.clone()], );
+        let mut chest = Container::new(
+            Uuid::new_v4(),
+            "Chest".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container1 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 1".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container2 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 2".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container3 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 3".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container4 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 4".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container5 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 5".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        let container6 = Container::new(
+            Uuid::new_v4(),
+            "Test Container 6".to_owned(),
+            'X',
+            1.0,
+            1,
+            ContainerType::OBJECT,
+            100,
+        );
+        chest.push(vec![
+            container1.clone(),
+            container2.clone(),
+            container3.clone(),
+            container4.clone(),
+            container5.clone(),
+            container6.clone(),
+        ]);
         assert_eq!(6, chest.get_total_count());
 
-        let container_pos =  Position { x: 1, y: 1};
+        let container_pos = Position { x: 1, y: 1 };
         let mut level = build_test_level(container_pos, chest.clone());
 
-        let player =level.get_player_mut();
+        let player = level.get_player_mut();
         let original_inventory = player.unwrap().get_inventory().clone();
         validate_player_inventory(&original_inventory);
         assert_eq!(62, original_inventory.get_contents().len());
-        assert_eq!("Bag", original_inventory.get_contents().get(0).unwrap().get_self_item().get_name());
+        assert_eq!(
+            "Bag",
+            original_inventory
+                .get_contents()
+                .get(0)
+                .unwrap()
+                .get_self_item()
+                .get_name()
+        );
 
         // WHEN we call to move Test Container 1 and 2 from the Chest into the Player's Inventory
         let request = MoveItemsRequestV2 {
-            source: SourceContainerScope::WorldContainer(
-                WorldContainer {
-                    container: chest.clone(),
-                    position: container_pos.clone()
-                }
-            ),
-            target: TargetContainerScope::PlayerInventory(
-                PlayerInventoryContainer {
-                    container: original_inventory.clone()
-                }
-            ),
+            source: SourceContainerScope::WorldContainer(WorldContainer {
+                container: chest.clone(),
+                position: container_pos.clone(),
+            }),
+            target: TargetContainerScope::PlayerInventory(PlayerInventoryContainer {
+                container: original_inventory.clone(),
+            }),
             to_move: vec![
                 container1.get_self_item().clone(),
-                container2.get_self_item().clone()
-            ]
+                container2.get_self_item().clone(),
+            ],
         };
 
         let result = move_items(request.clone(), &mut level);
@@ -2291,8 +4433,8 @@ mod tests {
                 "Unsupported operation. Moving from world container to Player Inventory is supported by TakeItems instead.",
                 e.internal_message.unwrap()
             );
-            
-            return // pass;
+
+            return; // pass;
         }
 
         // TODO Fail if we don't hit our logic

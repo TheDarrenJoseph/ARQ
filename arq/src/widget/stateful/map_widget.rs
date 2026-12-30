@@ -4,24 +4,27 @@ use ratatui::style::Style;
 use ratatui::widgets::StatefulWidget;
 
 use crate::engine::level::Level;
+use crate::map::Map;
 use crate::map::map_view_areas::MapViewAreas;
 use crate::map::objects::container::Container;
 use crate::map::position::Position;
-use crate::map::Map;
 use crate::widget::util::cell_builder::CellBuilder;
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct MapWidget {
-    pub map_view_areas : MapViewAreas // Possibly reduced display area
+    pub map_view_areas: MapViewAreas, // Possibly reduced display area
 }
 
 impl MapWidget {
     pub(crate) const fn new(map_view_areas: MapViewAreas) -> MapWidget {
         MapWidget { map_view_areas }
     }
-    
-    fn find_container<'a>(&'a self, map: &'a Map, global_position: Position) -> Option<(Position, &'a Container)> {
+
+    fn find_container<'a>(
+        &'a self,
+        map: &'a Map,
+        global_position: Position,
+    ) -> Option<(Position, &'a Container)> {
         let containers = &map.containers;
 
         if containers.contains_key(&global_position) {
@@ -35,7 +38,12 @@ impl MapWidget {
         None
     }
 
-    fn build_cell_for_position(&mut self, level: &Level, global_position: Position, _cell_target: &mut Cell) -> Cell {
+    fn build_cell_for_position(
+        &mut self,
+        level: &Level,
+        global_position: Position,
+        _cell_target: &mut Cell,
+    ) -> Cell {
         let characters = &level.characters;
         let player_mut = characters.get_player().unwrap();
 
@@ -49,7 +57,12 @@ impl MapWidget {
             }
 
             let characters = &level.characters;
-            if let Some(npc) = characters.get_npcs().iter().find(|npc| npc.get_global_position().equals(global_position)).cloned() {
+            if let Some(npc) = characters
+                .get_npcs()
+                .iter()
+                .find(|npc| npc.get_global_position().equals(global_position))
+                .cloned()
+            {
                 return CellBuilder::from_character(&npc);
             }
 
@@ -65,10 +78,9 @@ impl MapWidget {
         }
 
         // Draw out of range cell
-        return CellBuilder::for_blank()
+        return CellBuilder::for_blank();
     }
 }
-
 
 impl StatefulWidget for MapWidget {
     type State = Level;
@@ -78,13 +90,15 @@ impl StatefulWidget for MapWidget {
         // Local positions should start at 0,0 to size_x-1, size_y-1
         for x in 0..map_view_area.width {
             for y in 0..map_view_area.height {
-                let local_position = Position::new(x,y);
+                let local_position = Position::new(x, y);
                 let global_position = self.map_view_areas.local_to_global(local_position).unwrap();
-                let position_in_display_area = self.map_view_areas.is_position_in_map_display_area(global_position);
+                let position_in_display_area = self
+                    .map_view_areas
+                    .is_position_in_map_display_area(global_position);
                 if position_in_display_area {
-                    let screen_position = map_view_area.get_position(x,y);
+                    let screen_position = map_view_area.get_position(x, y);
                     let mut cell = &mut buf[(screen_position.x, screen_position.y)];
-                    let new_cell = self.build_cell_for_position(level, global_position,&mut cell);
+                    let new_cell = self.build_cell_for_position(level, global_position, &mut cell);
                     cell.set_symbol(new_cell.symbol());
                     cell.set_bg(new_cell.bg);
                     cell.set_fg(new_cell.fg);

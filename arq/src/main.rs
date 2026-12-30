@@ -1,29 +1,29 @@
 extern crate core;
 
 use crate::engine::TurnOutcome;
-use log::info;
 use crate::engine::engine_helpers::menu::start_menu;
 use crate::engine::game_engine::build_game_engine;
 use crate::error::errors::ErrorWrapper;
 use crate::ui::ui::MenuChoice;
+use log::info;
 
-mod global_flags;
-mod error;
-mod engine;
 mod character;
-mod terminal;
-mod ui;
+mod engine;
+mod error;
+mod global_flags;
+mod item_list_selection;
+pub mod map;
 mod menu;
+mod option_list_selection;
+mod progress;
 mod settings;
+mod sound;
+mod terminal;
+mod test;
+mod ui;
+mod util;
 mod view;
 mod widget;
-mod test;
-mod item_list_selection;
-mod option_list_selection;
-mod util;
-mod progress;
-mod sound;
-pub mod map;
 
 async fn begin() -> Result<(), ErrorWrapper> {
     let terminal_manager = terminal::terminal_manager::init().unwrap();
@@ -42,40 +42,41 @@ async fn begin() -> Result<(), ErrorWrapper> {
 
         if let Some(menu_choice) = start_menu_result.result.menu_choice {
             match menu_choice {
-                MenuChoice::PlayOrResume => {
-                    loop {
-                        engine.ui_wrapper.ui.render_additional = true;
-                        if !engine.is_game_running() {
-                            info!("Starting game..");
-                            let command_result = engine.start_game().await;
+                MenuChoice::PlayOrResume => loop {
+                    engine.ui_wrapper.ui.render_additional = true;
+                    if !engine.is_game_running() {
+                        info!("Starting game..");
+                        let command_result = engine.start_game().await;
 
-                            match command_result {
-                                Ok(turn_outcome) => {
-                                    match turn_outcome.result {
-                                        TurnOutcome::Nothing => {}
-                                        TurnOutcome::PlayerTurnMade => {}
-                                        TurnOutcome::NewGame => {
-                                            engine.rebuild();
-                                        }
-                                        TurnOutcome::ExitToMenu => {
-                                            engine.rebuild();
-                                            break;
-                                        }
-                                        TurnOutcome::Quit => {
-                                            exit_game = true;
-                                            break;
-                                        }
-                                    }
+                        match command_result {
+                            Ok(turn_outcome) => match turn_outcome.result {
+                                TurnOutcome::Nothing => {}
+                                TurnOutcome::PlayerTurnMade => {}
+                                TurnOutcome::NewGame => {
+                                    engine.rebuild();
                                 }
-                                Err(e) => {
-                                    println!("Fatal error: {}", e);
-                                    engine.ui_wrapper.terminal_event_handler.next_key().await.expect("Should return Key input");
+                                TurnOutcome::ExitToMenu => {
+                                    engine.rebuild();
                                     break;
                                 }
+                                TurnOutcome::Quit => {
+                                    exit_game = true;
+                                    break;
+                                }
+                            },
+                            Err(e) => {
+                                println!("Fatal error: {}", e);
+                                engine
+                                    .ui_wrapper
+                                    .terminal_event_handler
+                                    .next_key()
+                                    .await
+                                    .expect("Should return Key input");
+                                break;
                             }
                         }
                     }
-                }
+                },
                 MenuChoice::Quit => {
                     exit_game = true;
                 }
@@ -84,17 +85,17 @@ async fn begin() -> Result<(), ErrorWrapper> {
                 }
             }
         }
-}
+    }
 
-// Just in case we didn't shutdown properly and end up here..
-engine.ui_wrapper.terminal_event_handler.shutdown().await;
+    // Just in case we didn't shutdown properly and end up here..
+    engine.ui_wrapper.terminal_event_handler.shutdown().await;
 
-ratatui::restore();
-Ok(())
+    ratatui::restore();
+    Ok(())
 }
 
 #[tokio::main(worker_threads = 3)]
-async fn main<>() {
+async fn main() {
     log4rs::init_file("log4rs.yaml", Default::default()).unwrap();
     begin().await.expect("Failure in main thread!");
 }

@@ -3,16 +3,16 @@ use rand::rngs::ThreadRng;
 use uuid::Uuid;
 
 use crate::map::objects::door::Door;
-use crate::map::position::{build_rectangular_area, Area, AreaSide, Position};
+use crate::map::position::{Area, AreaSide, Position, build_rectangular_area};
 use crate::util::utils::{HasUuid, UuidEquals};
 
 #[derive(Debug, Clone)]
 pub struct Room {
     id: Uuid,
     area: Area,
-    doors : Vec<Door>,
+    doors: Vec<Door>,
     entry: Option<Position>,
-    exit : Option<Position>
+    exit: Option<Position>,
 }
 
 impl HasUuid for Room {
@@ -23,8 +23,14 @@ impl HasUuid for Room {
 
 impl UuidEquals<Room> for Room {}
 
-pub fn build_room (area: Area, doors: Vec<Door>)-> Room {
-    return Room { id: Uuid::new_v4(), area, doors, entry: None, exit: None };
+pub fn build_room(area: Area, doors: Vec<Door>) -> Room {
+    return Room {
+        id: Uuid::new_v4(),
+        area,
+        doors,
+        entry: None,
+        exit: None,
+    };
 }
 
 impl Room {
@@ -34,8 +40,15 @@ impl Room {
 
     pub fn get_inside_area(&self) -> Area {
         let start_pos = &self.area.start_position;
-        let start_position = Position { x : start_pos.x + 1, y: start_pos.y + 1};
-        build_rectangular_area(start_position,  self.area.get_size_x()-2,  self.area.get_size_y() - 2 )
+        let start_position = Position {
+            x: start_pos.x + 1,
+            y: start_pos.y + 1,
+        };
+        build_rectangular_area(
+            start_position,
+            self.area.get_size_x() - 2,
+            self.area.get_size_y() - 2,
+        )
     }
 
     pub fn random_inside_pos(&self, rng: &mut ThreadRng) -> Position {
@@ -44,7 +57,10 @@ impl Room {
         let size_y = inside_area.get_size_y();
         let random_x: u16 = rng.random_range(0..size_x) as u16;
         let random_y: u16 = rng.random_range(0..size_y) as u16;
-        let random_pos = Position { x: inside_area.start_position.x.clone() + random_x, y: inside_area.start_position.y.clone() + random_y };
+        let random_pos = Position {
+            x: inside_area.start_position.x.clone() + random_x,
+            y: inside_area.start_position.y.clone() + random_y,
+        };
         return random_pos;
     }
 
@@ -84,15 +100,15 @@ impl Room {
 #[cfg(test)]
 mod tests {
     use crate::map::objects::door::build_door;
-    use crate::map::position::{build_square_area, Position, Side};
+    use crate::map::position::{Position, Side, build_square_area};
     use crate::map::room::build_room;
 
     #[test]
     fn test_get_sides() {
-        let start_position = Position { x: 0, y: 0};
+        let start_position = Position { x: 0, y: 0 };
         let area = build_square_area(start_position, 3);
 
-        let door_position = Position { x: 1, y: 0};
+        let door_position = Position { x: 1, y: 0 };
         let door = build_door(door_position);
         let mut doors = Vec::new();
         doors.push(door);
@@ -134,19 +150,19 @@ mod tests {
     #[test]
     fn test_get_inside_area() {
         // GIVEN a room of 4x4
-        let start_position = Position { x: 0, y: 0};
+        let start_position = Position { x: 0, y: 0 };
         let area = build_square_area(start_position, 4);
         let room = build_room(area, Vec::new());
-        assert_eq!(Position { x: 0, y: 0}, room.area.start_position);
-        assert_eq!(Position { x: 3, y: 3}, room.area.end_position);
+        assert_eq!(Position { x: 0, y: 0 }, room.area.start_position);
+        assert_eq!(Position { x: 3, y: 3 }, room.area.end_position);
 
         // WHEN we call to get the inside area
         let inside_area = room.get_inside_area();
 
         // THEN we expect it to start at 1,1
-        assert_eq!(Position { x: 1, y: 1}, inside_area.start_position);
+        assert_eq!(Position { x: 1, y: 1 }, inside_area.start_position);
         // AND end at 2,2
-        assert_eq!(Position { x: 2, y: 2}, inside_area.end_position);
+        assert_eq!(Position { x: 2, y: 2 }, inside_area.end_position);
 
         assert_eq!(4, inside_area.get_total_area());
     }
@@ -154,19 +170,19 @@ mod tests {
     #[test]
     fn test_get_inside_area_realworld() {
         // GIVEN a room of 4x4
-        let start_position = Position { x: 2, y: 6};
+        let start_position = Position { x: 2, y: 6 };
         let area = build_square_area(start_position, 6);
         let room = build_room(area, Vec::new());
-        assert_eq!(Position { x: 2, y: 6}, room.area.start_position);
-        assert_eq!(Position { x: 7, y: 11}, room.area.end_position);
+        assert_eq!(Position { x: 2, y: 6 }, room.area.start_position);
+        assert_eq!(Position { x: 7, y: 11 }, room.area.end_position);
 
         // WHEN we call to get the inside area
         let inside_area = room.get_inside_area();
 
         // THEN we expect it to start at 1,1
-        assert_eq!(Position { x: 3, y: 7}, inside_area.start_position);
+        assert_eq!(Position { x: 3, y: 7 }, inside_area.start_position);
         // AND end at 2,2
-        assert_eq!(Position { x: 6, y: 10}, inside_area.end_position);
+        assert_eq!(Position { x: 6, y: 10 }, inside_area.end_position);
 
         assert_eq!(16, inside_area.get_total_area());
     }

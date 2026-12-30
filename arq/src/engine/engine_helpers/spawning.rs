@@ -10,7 +10,10 @@ use crate::engine::level::LevelChange;
 use crate::map::room::Room;
 use crate::util::utils::UuidEquals;
 
-pub fn respawn_player<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>, change: LevelChange) -> Option<Room> {
+pub fn respawn_player<B: ratatui::backend::Backend + Send>(
+    engine: &mut GameEngine<B>,
+    change: LevelChange,
+) -> Option<Room> {
     let level = engine.levels.get_level_mut();
     let player = level.characters.get_player_mut().unwrap();
 
@@ -18,18 +21,22 @@ pub fn respawn_player<B: ratatui::backend::Backend + Send>(engine: &mut GameEngi
     if let Some(map) = &level.map {
         match change {
             LevelChange::UP => {
-                let exit_room = map.rooms.iter().find(|room| room.get_exit().is_some()).unwrap();
+                let exit_room = map
+                    .rooms
+                    .iter()
+                    .find(|room| room.get_exit().is_some())
+                    .unwrap();
                 player.set_position(exit_room.get_exit().unwrap());
                 return Some(exit_room.clone());
-            },
+            }
             LevelChange::DOWN => {
                 let entry_room = map.rooms.iter().find(|room| room.get_entry().is_some());
                 if let Some(er) = entry_room {
                     player.set_position(er.get_entry().unwrap());
                     return Some(er.clone());
                 }
-            },
-            _ => { }
+            }
+            _ => {}
         }
     } else {
         log::error!("Cannot respawn player, Map was None!");
@@ -37,11 +44,14 @@ pub fn respawn_player<B: ratatui::backend::Backend + Send>(engine: &mut GameEngi
     return None;
 }
 
-pub fn respawn_npcs<B: ratatui::backend::Backend + Send>(engine: &mut GameEngine<B>, player_room: Room) {
+pub fn respawn_npcs<B: ratatui::backend::Backend + Send>(
+    engine: &mut GameEngine<B>,
+    player_room: Room,
+) {
     let level = engine.levels.get_level_mut();
     let npcs = level.characters.get_npcs_mut();
     if let Some(map) = &level.map {
-        let mut non_player_rooms : Vec<Room> = map.rooms.clone();
+        let mut non_player_rooms: Vec<Room> = map.rooms.clone();
         non_player_rooms.retain(|r| !r.uuid_equals(player_room.clone()));
 
         if !non_player_rooms.is_empty() {

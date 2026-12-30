@@ -1,8 +1,8 @@
 use std::cmp::{Ordering, Reverse};
 use std::collections::{BinaryHeap, HashMap};
 
-use crate::map::position::Position;
 use crate::map::Map;
+use crate::map::position::Position;
 
 trait ManhattanPathCosting {
     fn manhattan_path_cost(&self, a: Position, b: Position) -> i32;
@@ -11,7 +11,7 @@ trait ManhattanPathCosting {
 #[derive(Clone, Hash, Debug)]
 struct Node {
     position: Position,
-    score: i32
+    score: i32,
 }
 
 impl PartialOrd for Node {
@@ -36,10 +36,10 @@ impl Eq for Node {}
 
 pub struct Pathfinding {
     start_position: Position,
-    unvisited : BinaryHeap<Reverse<Node>>,
+    unvisited: BinaryHeap<Reverse<Node>>,
     came_from: HashMap<Position, Position>,
-    g_scores:   HashMap<Position, i32>,
-    f_scores:   HashMap<Position, i32>,
+    g_scores: HashMap<Position, i32>,
+    f_scores: HashMap<Position, i32>,
 }
 
 impl ManhattanPathCosting for Pathfinding {
@@ -52,8 +52,17 @@ impl ManhattanPathCosting for Pathfinding {
 
 impl Pathfinding {
     pub fn build(start_position: Position) -> Pathfinding {
-        let mut pathfinding = Pathfinding { start_position, unvisited: BinaryHeap::new(), came_from: HashMap::new(), g_scores: HashMap::new(), f_scores: HashMap::new() };
-        let node = Node { position: start_position, score: 0 };
+        let mut pathfinding = Pathfinding {
+            start_position,
+            unvisited: BinaryHeap::new(),
+            came_from: HashMap::new(),
+            g_scores: HashMap::new(),
+            f_scores: HashMap::new(),
+        };
+        let node = Node {
+            position: start_position,
+            score: 0,
+        };
         let reversed = Reverse(node);
         pathfinding.unvisited.push(reversed);
         pathfinding.g_scores.insert(start_position, 0);
@@ -73,7 +82,7 @@ impl Pathfinding {
                 Some(n) => {
                     next_node = *n;
                     nodes.push(*n);
-                },
+                }
                 None => {
                     has_next_node = false;
                 }
@@ -91,14 +100,14 @@ impl Pathfinding {
         match self.unvisited.iter().find(|u| u.0.position == position) {
             Some(_) => {
                 return true;
-            },
+            }
             _ => {
                 return false;
             }
         }
     }
 
-    pub fn a_star_search(&mut self, map : &Map, end_position: Position) -> Vec<Position> {
+    pub fn a_star_search(&mut self, map: &Map, end_position: Position) -> Vec<Position> {
         let score_estimate = self.manhattan_path_cost(self.start_position, end_position);
         self.f_scores.insert(self.start_position, score_estimate);
 
@@ -111,11 +120,18 @@ impl Pathfinding {
 
             if map.is_paveable(current_lowest_score_node.position) {
                 let neighbors = current_lowest_score_node.position.get_neighbors();
-                log::debug!("Found {} neighbors for current_lowest_score_node: {:?}", neighbors.len(), current_lowest_score_node.position);
+                log::debug!(
+                    "Found {} neighbors for current_lowest_score_node: {:?}",
+                    neighbors.len(),
+                    current_lowest_score_node.position
+                );
 
                 let current_position = current_lowest_score_node.position.clone();
                 let current_g_score = self.get_g_score(current_position);
-                log::debug!("Current current_lowest_score_node gScore {}", current_g_score);
+                log::debug!(
+                    "Current current_lowest_score_node gScore {}",
+                    current_g_score
+                );
                 for n in neighbors {
                     log::debug!("Evaluating neighbor {:?}", n);
                     let neighbor_g_score = self.g_scores.get(&n).unwrap_or(&(i16::MAX as i32));
@@ -132,13 +148,19 @@ impl Pathfinding {
                         self.f_scores.insert(n, neighbor_fscore);
 
                         if !self.position_unvisited(n) {
-                            let node = Node { position: n, score: neighbor_fscore };
+                            let node = Node {
+                                position: n,
+                                score: neighbor_fscore,
+                            };
                             self.unvisited.push(Reverse(node));
                         }
                     }
                 }
             } else {
-                log::debug!("Position not pave-able: {:?}. Cannot search", current_lowest_score_node.position);
+                log::debug!(
+                    "Position not pave-able: {:?}. Cannot search",
+                    current_lowest_score_node.position
+                );
             }
         }
 
@@ -152,10 +174,10 @@ mod tests {
 
     use crate::engine::pathfinding::{ManhattanPathCosting, Node, Pathfinding};
     use crate::map;
-    use crate::map::position::{build_square_area, Position};
+    use crate::map::Tiles;
+    use crate::map::position::{Position, build_square_area};
     use crate::map::room::build_room;
     use crate::map::tile::TileType;
-    use crate::map::Tiles;
 
     fn build_test_map() -> map::Map {
         let tile_library = crate::map::tile::build_library();
@@ -178,13 +200,16 @@ mod tests {
         let map_area = build_square_area(map_pos, 4);
         let map = crate::map::Map {
             area: map_area,
-            tiles : Tiles { tiles: vec![
-                vec![ non.clone(), non.clone(), non.clone(), non.clone(), ],
-                vec![ non.clone(), wall.clone(), wall.clone(), wall.clone(), ],
-                vec![ non.clone(), door.clone(), rom.clone(), wall.clone(), ],
-                vec![ non.clone(), wall.clone(), wall.clone(), wall.clone(), ],
-            ]}, rooms,
-            containers: HashMap::new()
+            tiles: Tiles {
+                tiles: vec![
+                    vec![non.clone(), non.clone(), non.clone(), non.clone()],
+                    vec![non.clone(), wall.clone(), wall.clone(), wall.clone()],
+                    vec![non.clone(), door.clone(), rom.clone(), wall.clone()],
+                    vec![non.clone(), wall.clone(), wall.clone(), wall.clone()],
+                ],
+            },
+            rooms,
+            containers: HashMap::new(),
         };
         map
     }
@@ -196,7 +221,7 @@ mod tests {
         let end_pos = start_pos.clone();
 
         // WHEN we call to get the manhattan cost for the distance between these 2 points
-        let pathfinding = Pathfinding::build( start_pos);
+        let pathfinding = Pathfinding::build(start_pos);
 
         let result = pathfinding.manhattan_path_cost(start_pos, end_pos);
 
@@ -209,10 +234,10 @@ mod tests {
         // GIVEN 2 positions
         let start_pos = Position { x: 1, y: 3 };
         // And the 2nd differs only in the x coord by 2
-        let end_pos =  Position { x: 3, y: 3 };
+        let end_pos = Position { x: 3, y: 3 };
 
         // WHEN we call to get the manhattan cost for the distance between these 2 points
-        let pathfinding = Pathfinding::build( start_pos);
+        let pathfinding = Pathfinding::build(start_pos);
         let result = pathfinding.manhattan_path_cost(start_pos, end_pos);
 
         // THEN we expect 2 to be returned
@@ -224,10 +249,10 @@ mod tests {
         // GIVEN 2 positions
         let start_pos = Position { x: 1, y: 3 };
         // And the 2nd differs only in the y coord by 2
-        let end_pos =  Position { x: 1, y: 5 };
+        let end_pos = Position { x: 1, y: 5 };
 
         // WHEN we call to get the manhattan cost for the distance between these 2 points
-        let pathfinding = Pathfinding::build( start_pos);
+        let pathfinding = Pathfinding::build(start_pos);
         let result = pathfinding.manhattan_path_cost(start_pos, end_pos);
 
         // THEN we expect 2 to be returned
@@ -239,10 +264,10 @@ mod tests {
         // GIVEN 2 positions
         let start_pos = Position { x: 1, y: 3 };
         // And the 2nd differs by 2
-        let end_pos =  Position { x: 3, y: 5 };
+        let end_pos = Position { x: 3, y: 5 };
 
         // WHEN we call to get the manhattan cost for the distance between these 2 points
-        let pathfinding = Pathfinding::build( start_pos);
+        let pathfinding = Pathfinding::build(start_pos);
         let result = pathfinding.manhattan_path_cost(start_pos, end_pos);
 
         // THEN we expect 4 to be returned
@@ -255,12 +280,18 @@ mod tests {
         let start_pos = Position { x: 1, y: 3 };
 
         // WHEN we build a pathfinding instance
-        let pathfinding = Pathfinding::build( start_pos);
+        let pathfinding = Pathfinding::build(start_pos);
 
         // THEN we expect the unvisited set to contain the start node with a score of 0
         let mut unvisited = pathfinding.unvisited;
         assert_eq!(1, unvisited.len());
-        assert_eq!(Node { position: start_pos, score: 0}, unvisited.pop().unwrap().0);
+        assert_eq!(
+            Node {
+                position: start_pos,
+                score: 0
+            },
+            unvisited.pop().unwrap().0
+        );
     }
 
     #[test]
@@ -270,7 +301,7 @@ mod tests {
         let end_pos = Position { x: 3, y: 0 };
 
         // AND a valid pathfinding instance
-        let mut pathfinding = Pathfinding::build( start_pos);
+        let mut pathfinding = Pathfinding::build(start_pos);
 
         // WHEN we call to a* search in a straight line with no obstacles
         let map = build_test_map();
@@ -286,10 +317,10 @@ mod tests {
         // AND the path to be 4 nodes long
         assert_eq!(4, path.len());
         // AND look like this
-        assert_eq!(Position{x:0, y:0}, *path.get(0).unwrap());
-        assert_eq!(Position{x:1, y:0}, *path.get(1).unwrap());
-        assert_eq!(Position{x:2, y:0}, *path.get(2).unwrap());
-        assert_eq!(Position{x:3, y:0}, *path.get(3).unwrap());
+        assert_eq!(Position { x: 0, y: 0 }, *path.get(0).unwrap());
+        assert_eq!(Position { x: 1, y: 0 }, *path.get(1).unwrap());
+        assert_eq!(Position { x: 2, y: 0 }, *path.get(2).unwrap());
+        assert_eq!(Position { x: 3, y: 0 }, *path.get(3).unwrap());
     }
 
     #[test]
@@ -300,7 +331,7 @@ mod tests {
         let end_pos = Position { x: 2, y: 2 };
 
         // AND a valid pathfinding instance
-        let mut pathfinding = Pathfinding::build( start_pos);
+        let mut pathfinding = Pathfinding::build(start_pos);
 
         // WHEN we call to a* search in a straight line with no obstacles
         let map = build_test_map();
@@ -316,10 +347,10 @@ mod tests {
         // AND the path to be 5 nodes long
         assert_eq!(5, path.len());
         // AND look like this
-        assert_eq!(Position{x:0, y:0}, *path.get(0).unwrap());
-        assert_eq!(Position{x:0, y:1}, *path.get(1).unwrap());
-        assert_eq!(Position{x:0, y:2}, *path.get(2).unwrap());
-        assert_eq!(Position{x:1, y:2}, *path.get(3).unwrap());
-        assert_eq!(Position{x:2, y:2}, *path.get(4).unwrap());
+        assert_eq!(Position { x: 0, y: 0 }, *path.get(0).unwrap());
+        assert_eq!(Position { x: 0, y: 1 }, *path.get(1).unwrap());
+        assert_eq!(Position { x: 0, y: 2 }, *path.get(2).unwrap());
+        assert_eq!(Position { x: 1, y: 2 }, *path.get(3).unwrap());
+        assert_eq!(Position { x: 2, y: 2 }, *path.get(4).unwrap());
     }
 }

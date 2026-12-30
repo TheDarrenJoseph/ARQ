@@ -7,29 +7,36 @@ use ratatui::widgets::Paragraph;
 
 use crate::map::position::{Area, Position};
 use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::resolution::Resolution;
 pub use crate::ui::resolution::MIN_RESOLUTION;
+use crate::ui::resolution::Resolution;
 
 enum Alignment {
     LEFT,
-    RIGHT
+    RIGHT,
 }
 
-pub fn verify_display_size<B : ratatui::backend::Backend>(terminal_manager : &mut TerminalManager<B>) {
+pub fn verify_display_size<B: ratatui::backend::Backend>(
+    terminal_manager: &mut TerminalManager<B>,
+) {
     loop {
         let frame_size = terminal_manager.terminal.size().unwrap();
         let result = check_display_size(Some(frame_size));
         match result {
             Err(_e) => {
-                let error_paragraph = build_paragraph_multi(
-                    vec![String::from(
-                        "Window too small."),
-                         format!("Minimum is {}x{}", MIN_RESOLUTION.width, MIN_RESOLUTION.height),
-                         String::from("Please resize and hit any key to check again.") ]);
-                terminal_manager.draw(|frame|{
-                    frame.render_widget(error_paragraph, frame.area());
-                }).expect("Failed to draw the frame!");
-            },
+                let error_paragraph = build_paragraph_multi(vec![
+                    String::from("Window too small."),
+                    format!(
+                        "Minimum is {}x{}",
+                        MIN_RESOLUTION.width, MIN_RESOLUTION.height
+                    ),
+                    String::from("Please resize and hit any key to check again."),
+                ]);
+                terminal_manager
+                    .draw(|frame| {
+                        frame.render_widget(error_paragraph, frame.area());
+                    })
+                    .expect("Failed to draw the frame!");
+            }
             _ => {
                 return;
             }
@@ -57,17 +64,22 @@ pub fn build_paragraph<'a>(text: String) -> Paragraph<'a> {
 }
 
 /*
-    target - the expected size e.g height or width
-    available - the space available
-    alignment - the fallback alignment for any scenario where available does not divide evenly
- */
-fn center(target: u16, available: u16, alignment: Alignment)  -> Result<u16, Error> {
+   target - the expected size e.g height or width
+   available - the space available
+   alignment - the fallback alignment for any scenario where available does not divide evenly
+*/
+fn center(target: u16, available: u16, alignment: Alignment) -> Result<u16, Error> {
     // We've already checked > target height so we only need to check these 2 scenarios
     if target == available {
         Ok(target)
     } else if target > available {
-        Err(Error::new(ErrorKind::Other,
-                   format!("Target size: {} is above the available range: {}", target, available)))
+        Err(Error::new(
+            ErrorKind::Other,
+            format!(
+                "Target size: {} is above the available range: {}",
+                target, available
+            ),
+        ))
     } else {
         let diff = available - target;
         // Divides by 2 so we can use the same margin each side
@@ -78,27 +90,37 @@ fn center(target: u16, available: u16, alignment: Alignment)  -> Result<u16, Err
             let half_diff = diff / 2;
             let remainder = diff % 2;
 
-            return  match alignment {
-                Alignment::LEFT => {
-                    Ok(half_diff)
-                },
-                Alignment::RIGHT => {
-                    Ok(half_diff + remainder)
-                }
-            }
+            return match alignment {
+                Alignment::LEFT => Ok(half_diff),
+                Alignment::RIGHT => Ok(half_diff + remainder),
+            };
         }
     }
 }
 
-pub fn center_area(target: Rect, frame_size: Rect, min_resolution: Resolution) -> Result<Area, Error> {
+pub fn center_area(
+    target: Rect,
+    frame_size: Rect,
+    min_resolution: Resolution,
+) -> Result<Area, Error> {
     if target.height < min_resolution.height || target.width < min_resolution.width {
-        return Err(Error::new(ErrorKind::Other,
-                       format!("Target size: {}, {} is below the minimum supported range: {}, {}", target.width, target.height, min_resolution.width, min_resolution.height)))
+        return Err(Error::new(
+            ErrorKind::Other,
+            format!(
+                "Target size: {}, {} is below the minimum supported range: {}, {}",
+                target.width, target.height, min_resolution.width, min_resolution.height
+            ),
+        ));
     }
 
     if target.height > frame_size.height && target.width > frame_size.width {
-        Err(Error::new(ErrorKind::Other,
-                       format!("Target size: {}, {} is above the available range: {}, {}", target.width, target.height, min_resolution.width, min_resolution.height)))
+        Err(Error::new(
+            ErrorKind::Other,
+            format!(
+                "Target size: {}, {} is above the available range: {}, {}",
+                target.width, target.height, min_resolution.width, min_resolution.height
+            ),
+        ))
     } else if target.height < frame_size.height || target.width < frame_size.width {
         let target_width = target.width;
         let mut x = target.x;
@@ -116,8 +138,8 @@ pub fn center_area(target: Rect, frame_size: Rect, min_resolution: Resolution) -
             y += frame_size.y;
         }
 
-        let start_position = Position::new(x,y);
-        return Ok(Area::new(start_position, target_width, target_height))
+        let start_position = Position::new(x, y);
+        return Ok(Area::new(start_position, target_width, target_height));
     } else {
         // height and width match the target exactly
         return Ok(Area::from_rect(target));
@@ -128,11 +150,20 @@ pub(crate) fn check_display_size(frame_size_result: Option<Size>) -> Result<(), 
     if let Some(frame_size) = frame_size_result {
         // Check for 80x24 minimum resolution
         if frame_size.height < MIN_RESOLUTION.height || frame_size.width < MIN_RESOLUTION.width {
-            return Err(Error::new(ErrorKind::Other, format!("Sorry, your terminal is below the minimum supported resolution of {}x{}.", MIN_RESOLUTION.height, MIN_RESOLUTION.width)));
+            return Err(Error::new(
+                ErrorKind::Other,
+                format!(
+                    "Sorry, your terminal is below the minimum supported resolution of {}x{}.",
+                    MIN_RESOLUTION.height, MIN_RESOLUTION.width
+                ),
+            ));
         }
         Ok(())
     } else {
-        return Err(Error::new(ErrorKind::Other, "Something went wrong; no frame size has been set!"));
+        return Err(Error::new(
+            ErrorKind::Other,
+            "Something went wrong; no frame size has been set!",
+        ));
     }
 }
 
@@ -146,8 +177,8 @@ mod tests {
     #[test]
     fn test_center_area_div2_leftalign() {
         // GIVEN a square screen area larger than the target of 80 columns and 24
-        let available = Rect::new(0,0, 100, 100);
-        let target = Rect::new(0,0, 80,24);
+        let available = Rect::new(0, 0, 100, 100);
+        let target = Rect::new(0, 0, 80, 24);
 
         // WHEN we call to center for the target
         let result = center_area(target, available, MIN_RESOLUTION);
@@ -165,8 +196,8 @@ mod tests {
     fn test_center_area_1over_leftalign() {
         // GIVEN a screen area larger than the target of 80 columns and 24
         // AND the screen area has 1 character extra space either side
-        let available = Rect::new(0,0, 101, 101);
-        let target = Rect::new(0,0, 80,24);
+        let available = Rect::new(0, 0, 101, 101);
+        let target = Rect::new(0, 0, 80, 24);
 
         // WHEN we call to center for the target
         let result = center_area(target, available, MIN_RESOLUTION);

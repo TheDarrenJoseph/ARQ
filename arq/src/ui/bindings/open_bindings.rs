@@ -1,9 +1,9 @@
-use crate::ui::bindings::open_bindings::OpenInput::OpenCenter;
 use crate::map::position::Side;
 use crate::ui::bindings::input_bindings::KeyBindings;
+use crate::ui::bindings::open_bindings::OpenInput::OpenCenter;
 use crate::ui::bindings::open_bindings::OpenInput::{OpenDown, OpenLeft, OpenRight, OpenUp};
-use std::collections::HashMap;
 use crossterm::event::KeyCode;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub enum OpenInput {
@@ -11,12 +11,12 @@ pub enum OpenInput {
     OpenUp,
     OpenDown,
     OpenLeft,
-    OpenRight
+    OpenRight,
 }
 
 #[derive(Debug, Clone)]
 pub struct OpenKeyBindings {
-    bindings : HashMap<KeyCode, OpenInput>
+    bindings: HashMap<KeyCode, OpenInput>,
 }
 
 pub fn build_default_open_keybindings() -> OpenKeyBindings {
@@ -35,14 +35,12 @@ pub fn build_default_open_keybindings() -> OpenKeyBindings {
     bindings.insert(KeyCode::Right, OpenRight);
     bindings.insert(KeyCode::Char('d'), OpenRight);
 
-    OpenKeyBindings {
-        bindings
-    }
+    OpenKeyBindings { bindings }
 }
 
 impl KeyBindings<OpenInput> for OpenKeyBindings {
     fn get_bindings(&self) -> &HashMap<KeyCode, OpenInput> {
-       &self.bindings
+        &self.bindings
     }
 
     fn get_input(&self, key: KeyCode) -> Option<&OpenInput> {
@@ -56,8 +54,6 @@ pub fn map_open_input_to_side(look_input: OpenInput) -> Option<Side> {
         OpenInput::OpenDown => Option::from(Side::BOTTOM),
         OpenInput::OpenLeft => Option::from(Side::LEFT),
         OpenInput::OpenRight => Option::from(Side::RIGHT),
-        _ =>  None
+        _ => None,
     }
 }
-
-

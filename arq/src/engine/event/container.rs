@@ -29,7 +29,7 @@ pub enum OpenedContainerEventType {
     MoveToContainerChoiceResult,
     // Part of item equipment selection
     EquipItems,
-    EquipItemsResult
+    EquipItemsResult,
 }
 
 // Specifying the request types used for a specific OpenedContainerEventType
@@ -49,40 +49,39 @@ pub enum OpenedContainerEventData {
     MoveItemsToContainerChoiceResult(MoveItemsResponseV2),
 }
 
-
 // For opening a container while browsing a map container
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpenContainerRequest {
     pub source_container_id: Uuid,
-    pub target: Container
+    pub target: Container,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TakeItemsRequest {
     pub source: Container,
     pub to_take: Vec<Item>,
-    pub position: Option<Position>
+    pub position: Option<Position>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TakeItemsResponse {
     pub container_id: Uuid,
     pub untaken: Vec<Item>,
-    pub message: String
+    pub message: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DropItemsRequest {
     pub source: Container,
     pub to_drop: Vec<Item>,
-    pub position: Option<Position>
+    pub position: Option<Position>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DropItemsResponse {
     pub container_id: Uuid,
     pub undropped: Vec<Item>,
-    pub message: String
+    pub message: String,
 }
 
 #[derive(Clone, Debug)]
@@ -91,7 +90,7 @@ pub struct MoveToContainerChoiceData {
     pub to_move: Vec<Item>,
     pub position: Option<Position>,
     pub choices: Vec<Container>,
-    pub target_container: Option<Container>
+    pub target_container: Option<Container>,
 }
 
 #[derive(Clone, Debug)]
@@ -100,7 +99,7 @@ pub struct MoveItemsWithinSourceRequest {
     pub to_move: Vec<Item>,
     pub target_container: Option<Container>,
     // for moving items to a specific position
-    pub target_position_item: Option<Item>
+    pub target_position_item: Option<Item>,
 }
 
 #[derive(Clone, Debug)]
@@ -109,12 +108,12 @@ pub struct MoveItemsResponse {
     pub unmoved: Vec<Item>,
     pub target_container: Option<Container>,
     pub position: Option<Position>,
-    pub message: String
+    pub message: String,
 }
 
 #[derive(Clone, Debug)]
 pub struct PlayerInventoryContainer {
-    pub container: Container
+    pub container: Container,
 }
 
 #[derive(Clone, Debug)]
@@ -126,7 +125,7 @@ pub struct WorldContainer {
 // For moving items to a particular spot in a container
 #[derive(Clone, Debug)]
 pub struct PlayerInventoryItemPosition {
-    pub target_position_item: Item
+    pub target_position_item: Item,
 }
 
 // For moving items to a particular spot in a container
@@ -139,7 +138,7 @@ pub struct WorldContainerItemPosition {
 #[derive(Clone, Debug)]
 pub enum SourceContainerScope {
     PlayerInventory(PlayerInventoryContainer),
-    WorldContainer(WorldContainer)
+    WorldContainer(WorldContainer),
 }
 
 #[derive(Clone, Debug)]
@@ -147,52 +146,37 @@ pub enum TargetContainerScope {
     PlayerInventory(PlayerInventoryContainer),
     PlayerInventoryItemPosition(PlayerInventoryItemPosition),
     WorldContainer(WorldContainer),
-    WorldContainerItemPosition(WorldContainerItemPosition)
+    WorldContainerItemPosition(WorldContainerItemPosition),
 }
 
 impl SourceContainerScope {
-
     pub fn get_self_item(&self) -> &Item {
         match self {
             SourceContainerScope::PlayerInventory(other_pic) => {
                 &other_pic.container.get_self_item()
-            },
-            SourceContainerScope::WorldContainer(other_wc) => {
-                &other_wc.container.get_self_item()
             }
+            SourceContainerScope::WorldContainer(other_wc) => &other_wc.container.get_self_item(),
         }
     }
 
     pub fn get_container(&self) -> &Container {
         match self {
-            SourceContainerScope::PlayerInventory(other_pic) => {
-                &other_pic.container
-            },
-            SourceContainerScope::WorldContainer(other_wc) => {
-                &other_wc.container
-            }
+            SourceContainerScope::PlayerInventory(other_pic) => &other_pic.container,
+            SourceContainerScope::WorldContainer(other_wc) => &other_wc.container,
         }
     }
 
     pub fn is_player_scope(&self) -> bool {
         match self {
-            SourceContainerScope::PlayerInventory(_pic) => {
-               true
-            },
-            SourceContainerScope::WorldContainer(_wc) => {
-               false
-            }
+            SourceContainerScope::PlayerInventory(_pic) => true,
+            SourceContainerScope::WorldContainer(_wc) => false,
         }
     }
 
     pub fn is_world_scope(&self) -> bool {
         match self {
-            SourceContainerScope::PlayerInventory(_pic) => {
-                false
-            },
-            SourceContainerScope::WorldContainer(_wc) => {
-                true
-            }
+            SourceContainerScope::PlayerInventory(_pic) => false,
+            SourceContainerScope::WorldContainer(_wc) => true,
         }
     }
 
@@ -200,7 +184,7 @@ impl SourceContainerScope {
         match other {
             SourceContainerScope::PlayerInventory(other_pic) => {
                 self.matches_item(other_pic.container.get_self_item())
-            },
+            }
             SourceContainerScope::WorldContainer(other_wc) => {
                 self.matches_item(other_wc.container.get_self_item())
             }
@@ -211,13 +195,11 @@ impl SourceContainerScope {
         match other {
             TargetContainerScope::PlayerInventory(other_pic) => {
                 self.matches_item(other_pic.container.get_self_item())
-            },
+            }
             TargetContainerScope::WorldContainer(other_wc) => {
                 self.matches_item(other_wc.container.get_self_item())
-            },
-            _ => {
-                false
             }
+            _ => false,
         }
     }
 
@@ -225,115 +207,66 @@ impl SourceContainerScope {
         match self {
             SourceContainerScope::PlayerInventory(pic) => {
                 pic.container.id_equals_uuid(item.get_id())
-            },
-            SourceContainerScope::WorldContainer(wc) => {
-                wc.container.id_equals_uuid(item.get_id())
             }
+            SourceContainerScope::WorldContainer(wc) => wc.container.id_equals_uuid(item.get_id()),
         }
     }
 }
 
 impl TargetContainerScope {
-
     pub fn get_self_item(&self) -> &Item {
         match self {
             TargetContainerScope::PlayerInventory(other_pic) => {
                 &other_pic.container.get_self_item()
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(piip) => {
-                &piip.target_position_item
-            },
-            TargetContainerScope::WorldContainer(other_wc) => {
-                &other_wc.container.get_self_item()
-            },
-            TargetContainerScope::WorldContainerItemPosition(wcip) => {
-                &wcip.target_position_item
-            },
+            }
+            TargetContainerScope::PlayerInventoryItemPosition(piip) => &piip.target_position_item,
+            TargetContainerScope::WorldContainer(other_wc) => &other_wc.container.get_self_item(),
+            TargetContainerScope::WorldContainerItemPosition(wcip) => &wcip.target_position_item,
         }
     }
 
     pub fn get_container(&self) -> Option<Container> {
         match self {
-            TargetContainerScope::PlayerInventory(other_pic) => {
-                Some(other_pic.container.clone())
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(_piip) => {
-                None
-            },
-            TargetContainerScope::WorldContainer(other_wc) => {
-                Some(other_wc.container.clone())
-            }
-            TargetContainerScope::WorldContainerItemPosition(_wcip) => {
-                None
-            }
+            TargetContainerScope::PlayerInventory(other_pic) => Some(other_pic.container.clone()),
+            TargetContainerScope::PlayerInventoryItemPosition(_piip) => None,
+            TargetContainerScope::WorldContainer(other_wc) => Some(other_wc.container.clone()),
+            TargetContainerScope::WorldContainerItemPosition(_wcip) => None,
         }
     }
 
     pub fn is_targeting_another_container(&self) -> bool {
         match self {
-            TargetContainerScope::PlayerInventory(_other_pic) => {
-                true
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(_piip) => {
-                false
-            },
-            TargetContainerScope::WorldContainer(_other_wc) => {
-                true
-            }
-            TargetContainerScope::WorldContainerItemPosition(_wcip) => {
-                false
-            }
+            TargetContainerScope::PlayerInventory(_other_pic) => true,
+            TargetContainerScope::PlayerInventoryItemPosition(_piip) => false,
+            TargetContainerScope::WorldContainer(_other_wc) => true,
+            TargetContainerScope::WorldContainerItemPosition(_wcip) => false,
         }
     }
 
     pub fn is_targeting_item_position(&self) -> bool {
         match self {
-            TargetContainerScope::PlayerInventory(_other_pic) => {
-                false
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(_piip) => {
-                true
-            },
-            TargetContainerScope::WorldContainer(_other_wc) => {
-                false
-            }
-            TargetContainerScope::WorldContainerItemPosition(_wcip) => {
-                true
-            }
+            TargetContainerScope::PlayerInventory(_other_pic) => false,
+            TargetContainerScope::PlayerInventoryItemPosition(_piip) => true,
+            TargetContainerScope::WorldContainer(_other_wc) => false,
+            TargetContainerScope::WorldContainerItemPosition(_wcip) => true,
         }
     }
 
     pub fn is_player_scope(&self) -> bool {
         match self {
-            TargetContainerScope::PlayerInventory(_pic) => {
-                true
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(_piip) => {
-                true
-            },
-            TargetContainerScope::WorldContainer(_wc) => {
-                false
-            }
-            TargetContainerScope::WorldContainerItemPosition(_wcip) => {
-                false
-            }
+            TargetContainerScope::PlayerInventory(_pic) => true,
+            TargetContainerScope::PlayerInventoryItemPosition(_piip) => true,
+            TargetContainerScope::WorldContainer(_wc) => false,
+            TargetContainerScope::WorldContainerItemPosition(_wcip) => false,
         }
     }
 
     pub fn is_world_scope(&self) -> bool {
         match self {
-            TargetContainerScope::PlayerInventory(_pic) => {
-                false
-            },
-            TargetContainerScope::PlayerInventoryItemPosition(_piip) => {
-                false
-            },
-            TargetContainerScope::WorldContainer(_wc) => {
-                true
-            }
-            TargetContainerScope::WorldContainerItemPosition(_wcip) => {
-                true
-            }
+            TargetContainerScope::PlayerInventory(_pic) => false,
+            TargetContainerScope::PlayerInventoryItemPosition(_piip) => false,
+            TargetContainerScope::WorldContainer(_wc) => true,
+            TargetContainerScope::WorldContainerItemPosition(_wcip) => true,
         }
     }
 
@@ -341,7 +274,7 @@ impl TargetContainerScope {
         match other {
             SourceContainerScope::PlayerInventory(other_pic) => {
                 self.matches_item(other_pic.container.get_self_item())
-            },
+            }
             SourceContainerScope::WorldContainer(other_wc) => {
                 self.matches_item(other_wc.container.get_self_item())
             }
@@ -352,33 +285,31 @@ impl TargetContainerScope {
         match self {
             TargetContainerScope::PlayerInventory(pic) => {
                 pic.container.id_equals_uuid(item.get_id())
-            },
-            TargetContainerScope::WorldContainer(wc) => {
-                wc.container.id_equals_uuid(item.get_id())
-            },
-            _ => { false }
+            }
+            TargetContainerScope::WorldContainer(wc) => wc.container.id_equals_uuid(item.get_id()),
+            _ => false,
         }
     }
 
     pub fn build_container_choice_column_text(&self, column: &Column) -> String {
         let container = match self {
-            TargetContainerScope::PlayerInventory(pic) => {
-                &pic.container
-            },
-            TargetContainerScope::WorldContainer(wc) => {
-                &wc.container
-            },
-            _ => { return String::from("N/a"); }
+            TargetContainerScope::PlayerInventory(pic) => &pic.container,
+            TargetContainerScope::WorldContainer(wc) => &wc.container,
+            _ => {
+                return String::from("N/a");
+            }
         };
 
         match column.name.as_str() {
-            "NAME" => {
-                container.get_self_item().get_name()
-            },
+            "NAME" => container.get_self_item().get_name(),
             "STORAGE (Kg)" => {
-                format!("{}/{}", container.get_weight_total(), container.get_weight_limit())
-            },
-            _ => { "".to_string() }
+                format!(
+                    "{}/{}",
+                    container.get_weight_total(),
+                    container.get_weight_limit()
+                )
+            }
+            _ => "".to_string(),
         }
     }
 }
@@ -402,7 +333,7 @@ pub struct MoveItemsResponseV2 {
     pub success: bool,
     pub updated_scopes: UpdatedScopes,
     pub unmoved: Vec<Item>,
-    pub message: String
+    pub message: String,
 }
 
 impl MoveItemsResponseV2 {
@@ -415,10 +346,10 @@ impl MoveItemsResponseV2 {
 pub struct ContainerChoicesRequest {
     pub source: Container,
     pub to_move: Vec<Item>,
-    pub position: Option<Position>
+    pub position: Option<Position>,
 }
 
 #[derive(Clone, Debug)]
 pub struct ContainerTarget {
-    pub target_container_id: Uuid
+    pub target_container_id: Uuid,
 }

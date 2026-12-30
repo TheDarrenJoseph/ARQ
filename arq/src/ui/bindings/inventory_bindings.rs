@@ -1,14 +1,13 @@
 use crate::ui::bindings::input_bindings::KeyBindings;
-use std::collections::HashMap;
 use crossterm::event::KeyCode;
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
-pub enum InventoryInput {
-}
+pub enum InventoryInput {}
 
 #[derive(Debug, Clone)]
 pub struct InventoryKeyBindings {
-    pub bindings : HashMap<KeyCode, InventoryInput>
+    pub bindings: HashMap<KeyCode, InventoryInput>,
 }
 
 impl KeyBindings<InventoryInput> for InventoryKeyBindings {

@@ -4,7 +4,7 @@ use std::convert::TryInto;
 
 #[derive(Debug, Clone)]
 pub enum SelectionMode {
-    SelectingItems
+    SelectingItems,
 }
 
 pub trait ListSelection {
@@ -21,10 +21,10 @@ pub trait ListSelection {
     fn is_selecting(&self) -> bool;
     fn toggle_select(&mut self);
     fn cancel_selection(&mut self);
-    fn is_selected(&self, index : i32) -> bool;
-    fn is_focused(&self, index : i32) -> bool;
-    fn select(&mut self, index : i32);
-    fn deselect(&mut self, index : i32);
+    fn is_selected(&self, index: i32) -> bool;
+    fn is_focused(&self, index: i32) -> bool;
+    fn select(&mut self, index: i32);
+    fn deselect(&mut self, index: i32);
     fn page_up(&mut self);
     fn page_down(&mut self);
     fn move_up(&mut self);
@@ -33,7 +33,7 @@ pub trait ListSelection {
 
 #[derive(Debug, Clone)]
 pub struct ItemListSelection {
-    selection_mode : SelectionMode,
+    selection_mode: SelectionMode,
     // The index of the topmost item on the screen, allows scrolling
     start_index: i32,
     // The pivot index is the 'initial' selected index
@@ -50,12 +50,12 @@ pub struct ItemListSelection {
     // --- Storage of items in the selection
     selected_indices: VecDeque<i32>,
     selected_items: VecDeque<Item>,
-    items : Vec<Item>,
+    items: Vec<Item>,
     pub page_line_count: i32,
 }
 
 impl ItemListSelection {
-    pub fn new(items : Vec<Item>, page_line_count: i32) -> ItemListSelection {
+    pub fn new(items: Vec<Item>, page_line_count: i32) -> ItemListSelection {
         let selection_mode = SelectionMode::SelectingItems;
         let start_index = 0;
         let current_index = 0;
@@ -66,7 +66,20 @@ impl ItemListSelection {
         let selecting_items = false;
         let selected_indices = VecDeque::new();
         let selected_items = VecDeque::new();
-        ItemListSelection { selection_mode, start_index, pivot_index, previous_container_index, current_index, true_index, container_index, selecting_items, selected_indices, selected_items, items, page_line_count }
+        ItemListSelection {
+            selection_mode,
+            start_index,
+            pivot_index,
+            previous_container_index,
+            current_index,
+            true_index,
+            container_index,
+            selecting_items,
+            selected_indices,
+            selected_items,
+            items,
+            page_line_count,
+        }
     }
 
     fn reset_selection(&mut self) {
@@ -87,8 +100,8 @@ impl ItemListSelection {
 
     fn get_pivot_index(&self) -> i32 {
         match self.pivot_index {
-            Some(idx) => { idx },
-            None => { -1 }
+            Some(idx) => idx,
+            None => -1,
         }
     }
 
@@ -106,7 +119,11 @@ impl ItemListSelection {
             return 0;
         } else {
             let remaining_item_count = self.items.len() as i32 - 1 - self.start_index;
-            let max_selection_index = if remaining_item_count >= self.page_line_count { self.page_line_count.clone() - 1 } else { remaining_item_count };
+            let max_selection_index = if remaining_item_count >= self.page_line_count {
+                self.page_line_count.clone() - 1
+            } else {
+                remaining_item_count
+            };
             max_selection_index
         }
     }
@@ -117,27 +134,28 @@ impl ItemListSelection {
                 match self.container_index {
                     Some(container_index) => {
                         // Deselect anything we were previously selecting
-                        let reducing_selection_below = container_index < previous_container_index && container_index > self.get_pivot_index();
+                        let reducing_selection_below = container_index < previous_container_index
+                            && container_index > self.get_pivot_index();
                         if reducing_selection_below || self.selected_start_position() {
-                            for i in container_index+1..=previous_container_index {
+                            for i in container_index + 1..=previous_container_index {
                                 self.deselect(i);
                             }
                         }
-                    },
+                    }
                     None => {}
                 }
-            },
+            }
             None => {}
         }
     }
 
-    fn select_range(&mut self, start : i32, end: i32) {
+    fn select_range(&mut self, start: i32, end: i32) {
         for i in start..end {
             self.select(i);
         }
     }
 
-    fn deselect_range(&mut self, start : i32, end: i32) {
+    fn deselect_range(&mut self, start: i32, end: i32) {
         for i in start..end {
             self.deselect(i);
         }
@@ -145,35 +163,35 @@ impl ItemListSelection {
 
     fn check_selecting_items_above(&mut self) {
         match self.previous_container_index {
-            Some(previous_container_index) => {
-                match self.container_index {
-                    Some(container_index) => {
-                        let selecting_items_above = container_index < previous_container_index && container_index < self.get_pivot_index();
-                        if selecting_items_above {
-                            for i in (container_index..=self.get_pivot_index()).rev() {
-                                self.select(i);
-                            }
+            Some(previous_container_index) => match self.container_index {
+                Some(container_index) => {
+                    let selecting_items_above = container_index < previous_container_index
+                        && container_index < self.get_pivot_index();
+                    if selecting_items_above {
+                        for i in (container_index..=self.get_pivot_index()).rev() {
+                            self.select(i);
                         }
-                    }, None => {}
+                    }
                 }
-            }, None => {}
+                None => {}
+            },
+            None => {}
         }
     }
 
     fn check_selecting_items_below(&mut self) {
         match self.previous_container_index {
-            Some(previous_container_index) => {
-                match self.container_index {
-                    Some(container_index) => {
-                        let selecting_items_below = container_index > previous_container_index && container_index > self.get_pivot_index();
-                        if selecting_items_below {
-                            for i in self.get_pivot_index()..=container_index {
-                                self.select(i);
-                            }
+            Some(previous_container_index) => match self.container_index {
+                Some(container_index) => {
+                    let selecting_items_below = container_index > previous_container_index
+                        && container_index > self.get_pivot_index();
+                    if selecting_items_below {
+                        for i in self.get_pivot_index()..=container_index {
+                            self.select(i);
                         }
-                    },
-                    None => {}
+                    }
                 }
+                None => {}
             },
             None => {}
         }
@@ -189,16 +207,17 @@ impl ItemListSelection {
                 match self.container_index {
                     Some(container_index) => {
                         // Deselect anything we were previously selecting
-                        let reducing_selection_above = container_index > previous_container_index && container_index < self.get_pivot_index();
+                        let reducing_selection_above = container_index > previous_container_index
+                            && container_index < self.get_pivot_index();
                         if reducing_selection_above || self.selected_start_position() {
                             for i in previous_container_index.clone() - 1..container_index {
                                 self.deselect(i);
                             }
                         }
-                    },
+                    }
                     None => {}
                 }
-            },
+            }
             None => {}
         }
     }
@@ -214,7 +233,7 @@ impl ItemListSelection {
                     self.previous_container_index = Some(previous_container_index);
                     let current_container_index = self.start_index.clone() + index.clone();
                     self.container_index = Some(current_container_index);
-                },
+                }
                 None => {
                     let previous_current_index = self.current_index.clone();
                     self.previous_container_index = Some(previous_current_index);
@@ -222,37 +241,30 @@ impl ItemListSelection {
                     self.container_index = Some(current_container_index);
                 }
             }
-
         }
     }
 
     fn has_pivot_point(&self) -> bool {
         match self.pivot_index {
-            Some(_) => {
-                true
-            },
-            None => {
-                false
-            }
+            Some(_) => true,
+            None => false,
         }
     }
 
-    pub fn update_selection(&mut self, index : i32) {
+    pub fn update_selection(&mut self, index: i32) {
         self.update_indices(index);
         match self.previous_container_index {
-            Some(previous_container_index) => {
-                match self.container_index {
-                    Some(container_index) => {
-                        let selection_changed = container_index != previous_container_index;
-                        if selection_changed && self.selecting_items {
-                            self.check_selecting_items_above();
-                            self.check_reducing_selection_above();
-                            self.check_selecting_items_below();
-                            self.check_reducing_selection_below();
-                        }
-                    },
-                    None => {}
+            Some(previous_container_index) => match self.container_index {
+                Some(container_index) => {
+                    let selection_changed = container_index != previous_container_index;
+                    if selection_changed && self.selecting_items {
+                        self.check_selecting_items_above();
+                        self.check_reducing_selection_above();
+                        self.check_selecting_items_below();
+                        self.check_reducing_selection_below();
+                    }
                 }
+                None => {}
             },
             None => {}
         }
@@ -283,7 +295,7 @@ impl ItemListSelection {
         let max_scroll_index = self.determine_max_scroll_index();
         let max_selection_index = self.determine_max_selection_index();
         let end_of_page = selection_index == max_selection_index;
-        let remaining_item_count = self.items.len() as i32 - 1  - self.start_index;
+        let remaining_item_count = self.items.len() as i32 - 1 - self.start_index;
         let can_scroll = self.start_index <= max_scroll_index && remaining_item_count > 0;
         return more_pages && end_of_page && can_scroll;
     }
@@ -292,11 +304,11 @@ impl ItemListSelection {
         self.selected_indices.len() as i32
     }
 
-    fn set_current_index(&mut self, index : i32) {
+    fn set_current_index(&mut self, index: i32) {
         self.current_index = index;
     }
 
-    fn set_initial_selection(&mut self, index : i32) {
+    fn set_initial_selection(&mut self, index: i32) {
         let container_index = index + self.start_index.clone();
         self.selecting_items = true;
         self.select(container_index);
@@ -304,17 +316,17 @@ impl ItemListSelection {
     }
 
     fn get_item(&self, index: i32) -> Option<&Item> {
-        let items_size : i32 = self.items.len().try_into().unwrap();
+        let items_size: i32 = self.items.len().try_into().unwrap();
         if index >= 0 && index < items_size {
-            return Some(&self.items[index as usize])
+            return Some(&self.items[index as usize]);
         }
         None
     }
 
     fn get_item_mut(&mut self, index: i32) -> Option<&mut Item> {
-        let items_size : i32 = self.items.len().try_into().unwrap();
+        let items_size: i32 = self.items.len().try_into().unwrap();
         if index >= 0 && index < items_size {
-            return Some(&mut self.items[index as usize])
+            return Some(&mut self.items[index as usize]);
         }
         None
     }
@@ -329,7 +341,7 @@ impl ListSelection for ItemListSelection {
         if self.items.len() == 0 {
             0
         } else if (self.items.len() as i32) < self.page_line_count.clone() {
-             1
+            1
         } else {
             let page_count = self.items.len() as f32 / self.page_line_count.clone() as f32;
             page_count.ceil() as i32
@@ -378,8 +390,8 @@ impl ListSelection for ItemListSelection {
         if self.selecting_items {
             // Reset the pivot index and select
             self.pivot_index = Some(self.true_index.clone());
-            self.select( self.true_index.clone());
-            self.update_indices( self.current_index.clone());
+            self.select(self.true_index.clone());
+            self.update_indices(self.current_index.clone());
         }
     }
 
@@ -391,16 +403,16 @@ impl ListSelection for ItemListSelection {
         self.container_index = None;
     }
 
-    fn is_selected(&self, index : i32) -> bool {
+    fn is_selected(&self, index: i32) -> bool {
         self.selected_indices.contains(&index)
     }
 
-    fn is_focused(&self, index : i32) -> bool {
+    fn is_focused(&self, index: i32) -> bool {
         let true_index = self.start_index + self.current_index;
         true_index == index
     }
 
-    fn select(&mut self, index : i32) {
+    fn select(&mut self, index: i32) {
         // Set the pivot if not set
         if !self.has_pivot_point() {
             self.pivot_index = Some(index.clone());
@@ -409,21 +421,19 @@ impl ListSelection for ItemListSelection {
         if !self.is_selected(index) {
             let item_result = self.items.get(index.clone() as usize);
             match item_result {
-                Some(item) => {
-                    match self.previous_container_index {
-                        Some(previous_container_index) => {
-                            if previous_container_index <= index {
-                                self.selected_indices.push_back(index.clone());
-                                self.selected_items.push_back(item.clone());
-                            } else {
-                                self.selected_indices.push_front(index.clone());
-                                self.selected_items.push_front(item.clone());
-                            }
-                        },
-                        None => {
+                Some(item) => match self.previous_container_index {
+                    Some(previous_container_index) => {
+                        if previous_container_index <= index {
+                            self.selected_indices.push_back(index.clone());
+                            self.selected_items.push_back(item.clone());
+                        } else {
                             self.selected_indices.push_front(index.clone());
                             self.selected_items.push_front(item.clone());
                         }
+                    }
+                    None => {
+                        self.selected_indices.push_front(index.clone());
+                        self.selected_items.push_front(item.clone());
                     }
                 },
                 None => {}
@@ -431,7 +441,7 @@ impl ListSelection for ItemListSelection {
         }
     }
 
-    fn deselect(&mut self, index : i32) {
+    fn deselect(&mut self, index: i32) {
         if self.is_selected(index) {
             let item_result = self.items.get(index.clone() as usize);
             match item_result {
@@ -444,10 +454,10 @@ impl ListSelection for ItemListSelection {
                             if idx == index {
                                 self.container_index = None
                             }
-                        },
+                        }
                         None => {}
                     }
-                },
+                }
                 None => {}
             }
         }
@@ -511,7 +521,6 @@ impl ListSelection for ItemListSelection {
         }
         self.update_selection(new_index);
     }
-
 }
 
 #[cfg(test)]
@@ -520,28 +529,37 @@ mod tests {
     use crate::map::objects::items::Item;
 
     fn build_item_series_4() -> Vec<Item> {
-        let item = Item::with_defaults("Test Item 1".to_owned(),  1.0, 1);
-        let item2 = Item::with_defaults( "Test Item 2".to_owned(), 1.0, 1);
-        let item3 = Item::with_defaults("Test Item 3".to_owned(),  1.0, 1);
+        let item = Item::with_defaults("Test Item 1".to_owned(), 1.0, 1);
+        let item2 = Item::with_defaults("Test Item 2".to_owned(), 1.0, 1);
+        let item3 = Item::with_defaults("Test Item 3".to_owned(), 1.0, 1);
         let item4 = Item::with_defaults("Test Item 4".to_owned(), 1.0, 1);
-        let items = vec! [ item.clone(), item2.clone(), item3.clone(), item4.clone() ];
+        let items = vec![item.clone(), item2.clone(), item3.clone(), item4.clone()];
         items
     }
 
     fn build_item_series_8() -> Vec<Item> {
-        let item1 = Item::with_defaults("Test Item 1".to_owned(),  1.0, 1);
-        let item2 = Item::with_defaults("Test Item 2".to_owned(),  1.0, 1);
+        let item1 = Item::with_defaults("Test Item 1".to_owned(), 1.0, 1);
+        let item2 = Item::with_defaults("Test Item 2".to_owned(), 1.0, 1);
         let item3 = Item::with_defaults("Test Item 3".to_owned(), 1.0, 1);
         let item4 = Item::with_defaults("Test Item 4".to_owned(), 1.0, 1);
-        let item5 = Item::with_defaults("Test Item 5".to_owned(),  1.0, 1);
-        let item6 = Item::with_defaults("Test Item 6".to_owned(),  1.0, 1);
-        let item7 = Item::with_defaults("Test Item 7".to_owned(),  1.0, 1);
-        let item8 = Item::with_defaults("Test Item 8".to_owned(),  1.0, 1);
-        vec! [ item1.clone(), item2.clone(), item3.clone(), item4.clone(), item5.clone(), item6.clone(), item7.clone(), item8.clone()  ]
+        let item5 = Item::with_defaults("Test Item 5".to_owned(), 1.0, 1);
+        let item6 = Item::with_defaults("Test Item 6".to_owned(), 1.0, 1);
+        let item7 = Item::with_defaults("Test Item 7".to_owned(), 1.0, 1);
+        let item8 = Item::with_defaults("Test Item 8".to_owned(), 1.0, 1);
+        vec![
+            item1.clone(),
+            item2.clone(),
+            item3.clone(),
+            item4.clone(),
+            item5.clone(),
+            item6.clone(),
+            item7.clone(),
+            item8.clone(),
+        ]
     }
 
     #[test]
-    fn test_item_list_selection_new(){
+    fn test_item_list_selection_new() {
         // GIVEN a series of items to select from            let test_item = Item::with_defaults(format!("Test Item {}", i), 1, 100);
         let items = build_item_series_4();
 
@@ -566,11 +584,11 @@ mod tests {
     #[test]
     fn test_multi_page_count() {
         // GIVEN a series of items to select from
-        let item = Item::with_defaults("Test Item 1".to_owned(),  1.0, 1);
-        let item2 = Item::with_defaults( "Test Item 2".to_owned(), 1.0, 1);
-        let item3 = Item::with_defaults("Test Item 3".to_owned(),  1.0, 1);
+        let item = Item::with_defaults("Test Item 1".to_owned(), 1.0, 1);
+        let item2 = Item::with_defaults("Test Item 2".to_owned(), 1.0, 1);
+        let item3 = Item::with_defaults("Test Item 3".to_owned(), 1.0, 1);
         let item4 = Item::with_defaults("Test Item 4".to_owned(), 1.0, 1);
-        let items = vec! [ item.clone(), item2.clone(), item3.clone(), item4.clone() ];
+        let items = vec![item.clone(), item2.clone(), item3.clone(), item4.clone()];
 
         // WHEN we call to build a list selection of these items with a line count of 2 items per page
         let list_selection = ItemListSelection::new(items.clone(), 2);
@@ -584,7 +602,7 @@ mod tests {
         // GIVEN a series of 60 items to select from
         let mut items = Vec::new();
         for _i in 1..=60 {
-            let item = Item::with_defaults("Test Item 1".to_owned(),  1.0, 1);
+            let item = Item::with_defaults("Test Item 1".to_owned(), 1.0, 1);
             items.push(item);
         }
 
@@ -1014,8 +1032,8 @@ mod tests {
         let mut list_selection = ItemListSelection::new(items.clone(), 4);
 
         // AND we've begun by navigating to the correct index and initialising selection
-        list_selection.page_down();  // end of first page
-        list_selection.page_down();  // 2nd page
+        list_selection.page_down(); // end of first page
+        list_selection.page_down(); // 2nd page
         list_selection.set_initial_selection(2); // 3rd item of 2nd page
         assert_eq!(4, list_selection.get_start_index());
 
@@ -1048,8 +1066,8 @@ mod tests {
         let mut list_selection = ItemListSelection::new(items.clone(), 4);
 
         // AND we've begun by navigating to the correct index and initialising selection
-        list_selection.page_down();  // end of first page
-        list_selection.page_down();  // 2nd page
+        list_selection.page_down(); // end of first page
+        list_selection.page_down(); // 2nd page
         list_selection.set_initial_selection(2); // 3rd item of 2nd page
         assert_eq!(4, list_selection.get_start_index());
 
@@ -1076,7 +1094,6 @@ mod tests {
         assert_eq!(items[6], selected_items[3]);
     }
 
-
     #[test]
     fn test_select_second_page() {
         // GIVEN a series of items to select from
@@ -1086,8 +1103,8 @@ mod tests {
         let mut list_selection = ItemListSelection::new(items.clone(), 4);
 
         // AND we've moved to the 2nd page of the view
-        list_selection.page_down();  // end of first page
-        list_selection.page_down();  // 2nd page
+        list_selection.page_down(); // end of first page
+        list_selection.page_down(); // 2nd page
 
         // WHEN we move down and select an item
         list_selection.move_down();
@@ -1116,8 +1133,8 @@ mod tests {
         let mut list_selection = ItemListSelection::new(items.clone(), 4);
 
         // AND we've moved to the 2nd page of the view
-        list_selection.page_down();  // end of first page
-        list_selection.page_down();  // 2nd page
+        list_selection.page_down(); // end of first page
+        list_selection.page_down(); // 2nd page
 
         // WHEN we move down and select a range of items
         list_selection.move_down();

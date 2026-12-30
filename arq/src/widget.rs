@@ -1,9 +1,9 @@
-use crate::widget::stateful::combat_widget::CombatWidget;
 use crate::widget::standard::character_stat_line::CharacterStatLineWidget;
 use crate::widget::standard::usage_line::UsageLineWidget;
 use crate::widget::stateful::boolean_widget::BooleanState;
 use crate::widget::stateful::button_widget::ButtonState;
 use crate::widget::stateful::character_info_widget::CharacterInfoWidget;
+use crate::widget::stateful::combat_widget::CombatWidget;
 use crate::widget::stateful::console_input_widget::ConsoleInputState;
 use crate::widget::stateful::container_choice_widget::ContainerChoiceWidget;
 use crate::widget::stateful::container_widget::ContainerWidget;
@@ -22,18 +22,18 @@ pub fn build_buffer(length: i8, input: String) -> String {
     let mut buffer = String::from("");
     for i in 0..length {
         let idx = i as usize;
-        let input_char =  input.chars().nth(idx);
+        let input_char = input.chars().nth(idx);
         match input_char {
             Some(s) => {
                 buffer.push(s);
-            }, None => {
+            }
+            None => {
                 buffer.push(' ');
             }
         }
     }
     return buffer;
 }
-
 
 #[derive(Clone, Debug)]
 pub enum StatefulWidgetType {
@@ -47,7 +47,7 @@ pub enum StatefulWidgetType {
     Container(ContainerWidget),
     CharacterInfo(CharacterInfoWidget),
     ContainerChoice(ContainerChoiceWidget),
-    Combat(CombatWidget)
+    Combat(CombatWidget),
 }
 
 // Non stateful
@@ -55,7 +55,7 @@ pub enum StatefulWidgetType {
 pub enum StandardWidgetType {
     StatLine(CharacterStatLineWidget),
     UsageLine(UsageLineWidget),
-    LoadingScreen(LoadingScreenWidget)
+    LoadingScreen(LoadingScreenWidget),
 }
 
 pub trait Named {
@@ -65,31 +65,15 @@ pub trait Named {
 impl Named for StatefulWidgetType {
     fn get_name(&self) -> String {
         match self {
-            StatefulWidgetType::Text(state) => {
-                state.get_name()
-            },
-            StatefulWidgetType::Boolean(state) => {
-                state.get_name()
-            },
-            StatefulWidgetType::Console(_state) => {
-                String::from("Console")
-            },
-            StatefulWidgetType::Number(state) => {
-                state.get_name().clone()
-            },
-            StatefulWidgetType::Dropdown(state) => {
-                state.get_name().clone()
-            },
-            StatefulWidgetType::Button(state) => {
-                state.get_name()
-            },
-            StatefulWidgetType::Map(_state) => {
-                String::from("Map")
-            },
-            StatefulWidgetType::Container(_state) => {
-                String::from("Container")
-            },
-            _ => { "".to_string() }
+            StatefulWidgetType::Text(state) => state.get_name(),
+            StatefulWidgetType::Boolean(state) => state.get_name(),
+            StatefulWidgetType::Console(_state) => String::from("Console"),
+            StatefulWidgetType::Number(state) => state.get_name().clone(),
+            StatefulWidgetType::Dropdown(state) => state.get_name().clone(),
+            StatefulWidgetType::Button(state) => state.get_name(),
+            StatefulWidgetType::Map(_state) => String::from("Map"),
+            StatefulWidgetType::Container(_state) => String::from("Container"),
+            _ => "".to_string(),
         }
     }
 }
@@ -103,7 +87,7 @@ pub trait Focusable {
 impl Focusable for StatefulWidgetType {
     fn focus(&mut self) {
         match self {
-            StatefulWidgetType::Text(state) =>  state.selected = true,
+            StatefulWidgetType::Text(state) => state.selected = true,
             StatefulWidgetType::Console(state) => state.selected = true,
             StatefulWidgetType::Number(state) => state.selected = true,
             StatefulWidgetType::Dropdown(state) => state.selected = true,
@@ -115,7 +99,7 @@ impl Focusable for StatefulWidgetType {
 
     fn unfocus(&mut self) {
         match self {
-            StatefulWidgetType::Text(state) =>  state.selected = false,
+            StatefulWidgetType::Text(state) => state.selected = false,
             StatefulWidgetType::Console(state) => state.selected = false,
             StatefulWidgetType::Number(state) => state.selected = false,
             StatefulWidgetType::Dropdown(state) => state.selected = false,
@@ -133,7 +117,7 @@ impl Focusable for StatefulWidgetType {
             StatefulWidgetType::Dropdown(state) => state.selected.clone(),
             StatefulWidgetType::Button(state) => state.selected.clone(),
             StatefulWidgetType::Boolean(state) => state.selected.clone(),
-            _ => { false }
+            _ => false,
         }
     }
 }

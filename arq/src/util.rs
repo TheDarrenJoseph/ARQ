@@ -3,9 +3,9 @@ use crossterm::event::KeyCode;
 pub mod utils;
 
 /*
-    Describes a Termion Key Event in a UI friendly way
- */
-pub fn describe_key(key: KeyCode) -> String{
+   Describes a Termion Key Event in a UI friendly way
+*/
+pub fn describe_key(key: KeyCode) -> String {
     match key {
         KeyCode::Backspace => String::from("Enter"),
         KeyCode::Char(c) => String::from(c),

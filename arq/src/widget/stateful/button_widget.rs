@@ -3,22 +3,24 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::widgets::StatefulWidget;
 
-use crate::widget::{StatefulWidgetType};
+use crate::widget::StatefulWidgetType;
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ButtonWidget {}
 
-#[derive(Clone)]
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ButtonState {
     pub selected: bool,
     length: i8,
-    name: String
+    name: String,
 }
 
 pub fn build_button(length: i8, name: String) -> StatefulWidgetType {
-   StatefulWidgetType::Button( ButtonState { selected: false, length, name})
+    StatefulWidgetType::Button(ButtonState {
+        selected: false,
+        length,
+        name,
+    })
 }
 
 impl ButtonState {
@@ -31,9 +33,19 @@ impl StatefulWidget for ButtonWidget {
     type State = ButtonState;
 
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
-        buf.set_string(area.left(), area.top(), state.name.clone(), Style::default());
+        buf.set_string(
+            area.left(),
+            area.top(),
+            state.name.clone(),
+            Style::default(),
+        );
         if state.selected {
-            buf.set_string(area.left(), area.top(), state.name.clone(), Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED));
+            buf.set_string(
+                area.left(),
+                area.top(),
+                state.name.clone(),
+                Style::default().add_modifier(Modifier::REVERSED | Modifier::UNDERLINED),
+            );
         }
     }
 }
