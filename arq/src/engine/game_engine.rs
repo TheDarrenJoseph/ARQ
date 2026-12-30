@@ -1,3 +1,4 @@
+use crate::widget::StatefulWidgetType::Combat;
 use crate::character::battle::Battle;
 use crate::character::builder::character_builder::{
     CharacterBuilder, CharacterPattern, build_dev_player_inventory,
@@ -431,16 +432,38 @@ impl<'a, B: Backend + Send> GameEngine<B> {
     }
 
     pub(crate) async fn player_turn(&mut self) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
-        let key = self
-            .ui_wrapper
-            .terminal_event_handler
-            .next_key()
-            .await
-            .expect("Should return Key input");
-        self.handle_input(key).await
+
+        let command_result = match self.command_context {
+            CommandContext::MapView(_) => {
+                // If we're in the map view, handle inputs for each turn
+                let key = self
+                    .ui_wrapper
+                    .terminal_event_handler
+                    .next_key()
+                    .await
+                    .expect("Should return Key input");
+                self.handle_turn_input(key).await?
+            },
+            _ => {
+                // Otherwise keep executing the current command
+                self.execute_existing_command().await?
+            }
+        };
+
+        match command_result.command_intent {
+            CommandIntent::Continue => {
+                // No-op
+            },
+            // Return to the standard MapView context when a command completes
+            CommandIntent::Done => {
+                self.command_context = CommandContext::MapView(None);
+            }
+        }
+
+        Ok(command_result)
     }
 
-    pub async fn handle_input(
+    pub async fn handle_turn_input(
         &mut self,
         key: KeyCode,
     ) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
@@ -475,20 +498,20 @@ impl<'a, B: Backend + Send> GameEngine<B> {
                 }
             }
             CommandContext::CharacterInfo(ref mut command) => {
-                let _result = command.execute(command_state).await?;
+                command_intent = command.execute(command_state).await?.command_intent;
             }
             CommandContext::GenerateMap(ref mut command) => {
-                let result = command.execute(command_state).await?;
-
-                command_intent = result.command_intent
+                command_intent = command.execute(command_state).await?.command_intent;
             }
             CommandContext::Combat => {
                 // TODO
             }
-            CommandContext::Open(_) => {
+            CommandContext::Open(ref mut command) => {
+                command_intent = command.execute(command_state).await?.command_intent;
                 // TODO
             }
-            CommandContext::Look(_) => {
+            CommandContext::Look(ref mut command) => {
+                command_intent = command.execute(command_state).await?.command_intent;
                 // TODO
             }
             CommandContext::Menu(ref mut command) => {

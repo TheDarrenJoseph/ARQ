@@ -354,7 +354,7 @@ impl UIEventHandler for ContainerWidgetData {
                             KeyCode::PageDown => {
                                 self.item_list_selection.page_down();
                             }
-                            KeyCode::Backspace | KeyCode::Char('\n') => {
+                            KeyCode::Backspace | KeyCode::Enter => {
                                 self.item_list_selection.toggle_select();
                             }
                             // Check commands tied to character keys

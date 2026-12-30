@@ -104,7 +104,7 @@ impl ContainerChoiceWidgetData {
             ui_area,
             usage_commands: vec![
                 UsageCommand::for_container_event(
-                    KeyCode::Char('\n'),
+                    KeyCode::Enter,
                     String::from("Select"),
                     OpenedContainerEventType::MoveToContainerChoiceSelection,
                 ),

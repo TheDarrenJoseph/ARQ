@@ -70,7 +70,7 @@ mod tests {
 
                 // Feed each input into the engine handling
                 for key in input {
-                    engine.handle_input(key).await.unwrap();
+                    engine.handle_turn_input(key).await.unwrap();
                 }
 
                 assert_eq!(
