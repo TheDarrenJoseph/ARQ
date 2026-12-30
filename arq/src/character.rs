@@ -9,7 +9,6 @@ use crate::map::objects::container::Container;
 use crate::map::position::Position;
 use crate::map::tile::{Colour, Symbol};
 
-pub mod battle;
 pub mod builder;
 pub mod character_details;
 pub mod characters;
@@ -165,7 +164,7 @@ impl Character {
         self.equipment = equipment
     }
 
-    pub fn get_equipment(&mut self) -> &Equipment {
+    pub fn get_equipment(&self) -> &Equipment {
         return &self.equipment;
     }
 

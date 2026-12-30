@@ -24,6 +24,7 @@ mod ui;
 mod util;
 mod view;
 mod widget;
+mod combat;
 
 async fn begin() -> Result<(), ErrorWrapper> {
     let terminal_manager = terminal::terminal_manager::init().unwrap();

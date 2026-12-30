@@ -1,5 +1,5 @@
+use crate::combat::CombatData;
 use crate::widget::StatefulWidgetType::Combat;
-use crate::character::battle::Battle;
 use crate::character::builder::character_builder::{
     CharacterBuilder, CharacterPattern, build_dev_player_inventory,
 };
@@ -45,6 +45,7 @@ use log::info;
 use rand_seeder::Seeder;
 use ratatui::backend::Backend;
 use std::io::{Error, ErrorKind};
+use crate::engine::command::combat_command::CombatCommand;
 
 pub struct GameEngine<B: 'static + Backend> {
     pub ui_wrapper: UIWrapper<B>,
@@ -463,6 +464,62 @@ impl<'a, B: Backend + Send> GameEngine<B> {
         Ok(command_result)
     }
 
+    fn build_command_for_action(&self, action: PlayerAction) -> CommandContext {
+        match action {
+            PlayerAction::ShowCharacterInfo => {
+                // TODO Pass through bindings?
+                //  let key_bindings = &mut self.settings.key_bindings.command_specific_key_bindings.inventory_key_bindings;
+                //  let bindings = key_bindings.get_bindings();
+                //  let _input = bindings.get(&key);
+                CommandContext::CharacterInfo(CharacterInfoCommand {
+                    widget_data: None,
+                    container_widget_commands: None,
+                })
+            }
+            PlayerAction::DevBeginCombat => {
+                let level = self.levels.get_level();
+                let characters = &level.characters;
+                let player = characters.get_player().unwrap().clone();
+                let mut npcs = Vec::new();
+                npcs.push(characters.get_npcs().first().unwrap().clone());
+                let battle_characters = Characters::new(Some(player), npcs);
+
+                CommandContext::Combat(
+                    CombatCommand {
+                        combat: CombatData::new(
+                            battle_characters
+                        )
+                    }
+                )
+            }
+            PlayerAction::LookAround => CommandContext::Look(LookCommand {
+                bindings: self
+                    .settings
+                    .key_bindings
+                    .command_specific_key_bindings
+                    .look_key_bindings
+                    .clone(),
+            }),
+            PlayerAction::OpenNearby => CommandContext::Open(OpenCommand {
+                key_bindings: self
+                    .settings
+                    .key_bindings
+                    .command_specific_key_bindings
+                    .open_key_bindings
+                    .clone(),
+                containers_data: CurrentContainersData::new(),
+            }),
+            PlayerAction::MovePlayer(side) => CommandContext::MapView(Some(side.clone())),
+            PlayerAction::Escape => {
+                let is_game_running = self.is_game_running();
+                let command = MenuCommand {
+                    menu: menu::build_start_menu(is_game_running),
+                };
+                CommandContext::Menu(command)
+            }
+        }
+    }
+
     pub async fn handle_turn_input(
         &mut self,
         key: KeyCode,
@@ -488,7 +545,6 @@ impl<'a, B: Backend + Send> GameEngine<B> {
 
         // Handle execution (and re-execution) of the command depending on current context
         // This will continue until we reach one of the exit results from the command
-
         let mut command_intent: CommandIntent = CommandIntent::Continue;
         match self.command_context {
             CommandContext::MapView(ref side_result) => {
@@ -503,16 +559,14 @@ impl<'a, B: Backend + Send> GameEngine<B> {
             CommandContext::GenerateMap(ref mut command) => {
                 command_intent = command.execute(command_state).await?.command_intent;
             }
-            CommandContext::Combat => {
-                // TODO
+            CommandContext::Combat(ref mut command) => {
+                command_intent = command.execute(command_state).await?.command_intent;
             }
             CommandContext::Open(ref mut command) => {
                 command_intent = command.execute(command_state).await?.command_intent;
-                // TODO
             }
             CommandContext::Look(ref mut command) => {
                 command_intent = command.execute(command_state).await?.command_intent;
-                // TODO
             }
             CommandContext::Menu(ref mut command) => {
                 // Hide additional widgets when paused
@@ -560,62 +614,6 @@ impl<'a, B: Backend + Send> GameEngine<B> {
             result: Nothing,
             command_intent: command_intent,
         });
-    }
-
-    fn build_command_for_action(&self, action: PlayerAction) -> CommandContext {
-        match action {
-            PlayerAction::ShowCharacterInfo => {
-                // TODO Pass through bindings?
-                //  let key_bindings = &mut self.settings.key_bindings.command_specific_key_bindings.inventory_key_bindings;
-                //  let bindings = key_bindings.get_bindings();
-                //  let _input = bindings.get(&key);
-                CommandContext::CharacterInfo(CharacterInfoCommand {
-                    widget_data: None,
-                    container_widget_commands: None,
-                })
-            }
-            PlayerAction::DevBeginCombat => {
-                let level = self.levels.get_level();
-
-                let characters = &level.characters;
-                let player = characters.get_player().unwrap().clone();
-                let mut npcs = Vec::new();
-                npcs.push(characters.get_npcs().first().unwrap().clone());
-                let battle_characters = Characters::new(Some(player), npcs);
-                let _battle = Battle {
-                    characters: battle_characters,
-                    in_progress: true,
-                };
-
-                // TODO more stuff
-                CommandContext::Combat
-            }
-            PlayerAction::LookAround => CommandContext::Look(LookCommand {
-                bindings: self
-                    .settings
-                    .key_bindings
-                    .command_specific_key_bindings
-                    .look_key_bindings
-                    .clone(),
-            }),
-            PlayerAction::OpenNearby => CommandContext::Open(OpenCommand {
-                key_bindings: self
-                    .settings
-                    .key_bindings
-                    .command_specific_key_bindings
-                    .open_key_bindings
-                    .clone(),
-                containers_data: CurrentContainersData::new(),
-            }),
-            PlayerAction::MovePlayer(side) => CommandContext::MapView(Some(side.clone())),
-            PlayerAction::Escape => {
-                let is_game_running = self.is_game_running();
-                let command = MenuCommand {
-                    menu: menu::build_start_menu(is_game_running),
-                };
-                CommandContext::Menu(command)
-            }
-        }
     }
 }
 

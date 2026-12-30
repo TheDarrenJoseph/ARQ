@@ -1,6 +1,5 @@
-use crate::character::battle::Battle;
+use crate::engine::event::combat::CombatTurnChoiceEventType;
 use crate::character::equipment::{Equipment, EquipmentSlot, WeaponSlot};
-use crate::engine::combat::CombatTurnChoiceEventType;
 use crate::engine::event::event::UIEventHandler;
 use crate::engine::event::ui::AppEventType::CombatTurnChoice;
 use crate::engine::event::ui::UIEvent;
@@ -13,13 +12,14 @@ use ratatui::layout::{Alignment, Rect};
 use ratatui::prelude::Widget;
 use ratatui::prelude::{Line, Modifier, Span, StatefulWidget, Style, Text};
 use ratatui::widgets::{Block, Borders, Paragraph};
+use crate::combat::CombatData;
 
 #[derive(Clone, Debug)]
 pub struct CombatWidget {}
 
 #[derive(Clone, Debug)]
 pub struct CombatWidgetData {
-    pub battle: Battle,
+    pub combat_data: CombatData,
     pub selection: OptionListSelection<CombatTurnChoiceEventType>,
     pub ui_areas: UIAreas,
     pub bordered_main_area: BorderedArea,
@@ -123,15 +123,15 @@ impl StatefulWidget for CombatWidget {
     type State = CombatWidgetData;
 
     fn render(self, _: Rect, buf: &mut Buffer, data: &mut CombatWidgetData) {
-        let characters = &mut data.battle.characters;
-        let player = characters.get_player_mut().unwrap();
-        let player_equipment = player.get_equipment_mut().clone();
+        let characters = data.combat_data.get_characters();
+        let player = characters.get_player().unwrap();
+        let player_equipment = player.get_equipment().clone();
 
         let player_name = player.get_name().clone();
         let _player_equipment_slots = player_equipment.get_slots();
 
-        let enemy = characters.get_npcs_mut().first_mut().unwrap();
-        let enemy_equipment = enemy.get_equipment_mut().clone();
+        let enemy = characters.get_npcs().first().unwrap();
+        let enemy_equipment = enemy.get_equipment().clone();
         let enemy_name = enemy.get_name();
 
         let bordered_main_area = data.bordered_main_area.clone();

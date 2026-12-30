@@ -1,11 +1,11 @@
-use crate::character::battle::Battle;
+use crate::combat::CombatData;
 use crate::engine::command::CommandState;
 use crate::engine::command::command::Command;
 use crate::engine::command::command::CommandResult;
 use crate::error::errors::ErrorWrapper;
 
 pub struct CombatCommand {
-    pub battle: Battle,
+    pub combat: CombatData,
 }
 
 impl<B: ratatui::backend::Backend + 'static> Command<(), B> for CombatCommand {

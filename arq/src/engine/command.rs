@@ -1,4 +1,5 @@
 use crate::engine::command::character_info::CharacterInfoCommand;
+use crate::engine::command::combat_command::CombatCommand;
 use crate::engine::command::dialog_command::DialogCommand;
 use crate::engine::command::game_over_command::GameOverChoicesCommand;
 use crate::engine::command::generate_map::GenerateMapCommand;
@@ -11,7 +12,6 @@ use crate::settings::Settings;
 use crate::ui::ui_wrapper::UIWrapper;
 
 pub(crate) mod character_info;
-mod combat_command;
 pub(crate) mod command;
 pub(crate) mod dialog_command;
 pub(crate) mod game_over_command;
@@ -19,13 +19,14 @@ pub(crate) mod generate_map;
 pub(crate) mod look_command;
 pub(crate) mod menu_command;
 pub(crate) mod open_command;
+pub(crate) mod combat_command;
 pub(crate) mod util;
 
 pub enum CommandContext {
     MapView(Option<Side>),
     CharacterInfo(CharacterInfoCommand),
     GenerateMap(GenerateMapCommand),
-    Combat,
+    Combat(CombatCommand),
     Open(OpenCommand),
     Look(LookCommand),
     Menu(MenuCommand),
