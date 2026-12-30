@@ -1,3 +1,4 @@
+use crate::map::objects::builder::BlueprintBuilder;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
@@ -7,19 +8,20 @@ use crate::map::objects::items::{Dimensions, Item, ItemForm, ItemType, MaterialT
 use crate::map::tile::{Colour, Symbol};
 
 pub struct WeaponBlueprint {
-    weapon: Weapon,
     item_type: ItemType,
     item_form: ItemForm,
     material_type: MaterialType,
     name: String,
     symbol: Symbol, // TODO allow using the colour for 'special' weapons?
     weight: f32,
-    value: i32,
+    value_in_squires: u32,
     equipment_slot: Option<EquipmentSlot>,
 }
 
 impl WeaponBlueprint {
-    pub fn new_prefedined(
+
+    /// For library usage to allow pre-baked blueprints
+    pub fn new_predefined(
         material_type: MaterialType,
         item_form: ItemForm,
     ) -> WeaponBlueprint {
@@ -49,8 +51,11 @@ impl WeaponBlueprint {
                 (density_grams_cm3 * area_cm3) / 1000.0
             }
             _ => {
-                // Default to 1KG
-                1.0
+                return Err(ErrorWrapper::new_internal(String::from(
+                    format!(
+                        "Cannot determine item weight. Unsupported item form {:?}", item_form
+                    )
+                )));
             }
         };
 
@@ -64,10 +69,11 @@ impl WeaponBlueprint {
         };
 
         Ok(WeaponBlueprint {
-            weapon: Weapon {
-                damage: material_strength,
-            },
-            item_type: ItemType::ITEM,
+            item_type: ItemType::WEAPON(
+                Weapon {
+               damage: material_strength
+           }
+            ),
             item_form,
             material_type,
             name,
@@ -76,7 +82,7 @@ impl WeaponBlueprint {
                 colour: Colour::White,
             },
             weight: weight_kg,
-            value: 1,
+            value_in_squires: 1,
             equipment_slot: None,
         })
     }
@@ -97,59 +103,20 @@ impl WeaponBlueprint {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum BladedWeaponType {
-    DAGGER,
-    SHORT,
-    LONG,
-}
 
-impl BladedWeaponType {
-    pub fn name(&self) -> String {
-        return match self {
-            BladedWeaponType::DAGGER => String::from("Dagger"),
-            BladedWeaponType::SHORT => String::from("Short Sword"),
-            BladedWeaponType::LONG => String::from("Longsword"),
-        };
-    }
-
-    pub fn dimensions_cm(&self) -> Dimensions {
-        return match self {
-            BladedWeaponType::DAGGER => {
-                Dimensions {
-                    height: 0.4, // ~4mm blade thickness
-                    width: 2.4,  // ~24mm blade width
-                    length: 43.0,
-                }
-            }
-            BladedWeaponType::SHORT => {
-                Dimensions {
-                    height: 0.4,  // ~4mm blade thickness
-                    width: 4.5,   // ~45mm blade width
-                    length: 97.0, // ~97cm total length
-                }
-            }
-            BladedWeaponType::LONG => {
-                Dimensions {
-                    height: 0.4,   // ~4mm blade thickness
-                    width: 4.5,    // ~45mm blade width
-                    length: 110.0, // 110cm total length
-                }
-            }
-        };
-    }
-}
-
+/// Builds individual Item instances based on a blueprint
+/// TODO currently this is a direct blueprint -> Item build but eventually we will introduce stuff like Quality etc,
+/// which is where these builders will expand
 pub struct WeaponBuilder<'a> {
     blueprint: &'a WeaponBlueprint,
 }
 
-impl<'a> WeaponBuilder<'a> {
-    pub fn new(blueprint: &'a WeaponBlueprint) -> WeaponBuilder<'a> {
+impl<'a> BlueprintBuilder<'a, WeaponBlueprint, Item> for WeaponBuilder<'a> {
+    fn new(blueprint: &'a WeaponBlueprint) -> WeaponBuilder<'a> {
         WeaponBuilder { blueprint }
     }
 
-    pub fn build(&self) -> Item {
+    fn build(&self) -> Item {
         let blueprint = &self.blueprint;
         Item {
             id: Uuid::new_v4(),
@@ -158,8 +125,8 @@ impl<'a> WeaponBuilder<'a> {
             material_type: blueprint.material_type.clone(),
             name: blueprint.name.clone(),
             symbol: blueprint.symbol.clone(),
-            weight: blueprint.weight.clone(),
-            value: blueprint.value.clone(),
+            weight_in_kgs: blueprint.weight.clone(),
+            value_in_squires: blueprint.value_in_squires.clone(),
             equipment_slot: None,
         }
     }
@@ -167,20 +134,17 @@ impl<'a> WeaponBuilder<'a> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::LazyLock;
+    use crate::map::objects::builder::BlueprintBuilder;
+use std::sync::LazyLock;
     use crate::map::objects::items::{ItemForm, ItemType, MaterialType, Weapon};
-    use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBlueprint, WeaponBuilder};
-    use crate::map::objects::weapon_library::STEEL_SHORTSWORD;
+    use crate::map::objects::weapon_builder::{WeaponBlueprint, WeaponBuilder};
+    use crate::map::objects::weapon_library::{STEEL_DAGGER, STEEL_LONGSWORD, STEEL_SHORTSWORD};
 
     #[test]
     pub fn test_build_library_steel_dagger() {
-        // GIVEN a builder with the relevant blueprint for a Steel Dagger
-        let blueprint = WeaponBlueprint::new(
-            MaterialType::STEEL,
-            ItemForm::BLADED(BladedWeaponType::DAGGER),
-        )
-        .unwrap();
-        let builder = WeaponBuilder::new(&blueprint);
+        // GIVEN a builder with the relevant blueprint for a Steel Shortsword
+        let blueprint = LazyLock::force(&STEEL_DAGGER);
+        let builder = WeaponBuilder::new(blueprint);
 
         // WHEN we call build
         let weapon = builder.build();
@@ -192,7 +156,7 @@ mod tests {
         );
         assert_eq!("Steel Dagger", weapon.get_name());
         // Weight in Kilograms
-        assert_eq!(0.33024, weapon.weight);
+        assert_eq!(0.33024, weapon.weight_in_kgs);
     }
 
     #[test]
@@ -209,15 +173,15 @@ mod tests {
             ItemType::WEAPON(Weapon { damage: 30 }),
             weapon.get_type().clone()
         );
-        assert_eq!("Steel Arming Sword", weapon.get_name());
+        assert_eq!("Steel Shortsword", weapon.get_name());
         // Weight in Kilograms
-        assert_eq!(1.3968, weapon.weight);
+        assert_eq!(1.3968, weapon.weight_in_kgs);
     }
 
     #[test]
     pub fn test_build_libary_steel_long_sword() {
         // GIVEN a builder with the relevant blueprint for a Steel Long Sword
-        let blueprint = LazyLock::force(&STEEL_SHORTSWORD);
+        let blueprint = LazyLock::force(&STEEL_LONGSWORD);
         let builder = WeaponBuilder::new(blueprint);
 
         // WHEN we call build
@@ -230,6 +194,6 @@ mod tests {
         );
         assert_eq!("Steel Longsword", weapon.get_name());
         // Weight in Kilograms
-        assert_eq!(1.5840001, weapon.weight);
+        assert_eq!(1.5840001, weapon.weight_in_kgs);
     }
 }

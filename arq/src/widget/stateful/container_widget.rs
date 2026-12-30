@@ -443,8 +443,8 @@ fn build_item_column_text(column: &Column, item: &Item) -> String {
                 item.get_name()
             }
         }
-        "WEIGHT (Kg)" => item.get_weight().to_string(),
-        "VALUE" => item.get_value().to_string(),
+        "WEIGHT (Kg)" => item.get_weight_grams().to_string(),
+        "VALUE" => item.get_value_in_squires().to_string(),
         _ => "".to_string(),
     }
 }

@@ -155,14 +155,15 @@ impl Equipment {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::LazyLock;
+    use crate::map::objects::builder::BlueprintBuilder;
+use std::sync::LazyLock;
     use uuid::Uuid;
 
     use crate::character::equipment::EquipmentSlot::{HEAD, PRIMARY};
     use crate::character::equipment::{Equipment, EquipmentSlot, all_equipment_slots};
     use crate::map::objects::container::{Container, ContainerType};
     use crate::map::objects::items::{Item, ItemForm, MaterialType, Weapon};
-    use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBuilder};
+    use crate::map::objects::weapon_builder::{WeaponBuilder};
     use crate::map::objects::weapon_library::STEEL_SHORTSWORD;
 
     fn build_test_weapon() -> Item {

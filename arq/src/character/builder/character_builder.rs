@@ -1,3 +1,4 @@
+use crate::map::objects::builder::BlueprintBuilder;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
@@ -10,7 +11,7 @@ use crate::character::{Character, Class, Race};
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::container::{Container, ContainerType};
 use crate::map::objects::items::{Item, ItemForm, MaterialType};
-use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBlueprint, WeaponBuilder};
+use crate::map::objects::weapon_builder::{WeaponBlueprint, WeaponBuilder};
 use crate::map::objects::weapon_library::{IRON_DAGGER, STEEL_SHORTSWORD};
 use crate::map::position::Position;
 use crate::map::tile::{Colour, Symbol};
@@ -122,7 +123,7 @@ impl CharacterPattern {
         let blueprint = LazyLock::force(&STEEL_SHORTSWORD);
         let builder = WeaponBuilder::new(blueprint);
         let sword = builder.build();
-        
+
         let equipped_sword = Container::wrap(sword.clone());
         let mut equipment = Equipment::new();
         equipment
@@ -153,7 +154,7 @@ impl CharacterPattern {
         let blueprint = LazyLock::force(&IRON_DAGGER);
         let builder = WeaponBuilder::new(blueprint);
         let dagger = builder.build();
-        
+
         let equipped_dagger = Container::wrap(dagger.clone());
         let mut equipment = Equipment::new();
         equipment
@@ -318,7 +319,7 @@ mod tests {
         assert_eq!(6, equipment.get_slots().len());
 
         let primary_weapon = equipment.get_item(PRIMARY).unwrap();
-        assert_eq!("Steel Arming Sword", primary_weapon.get_name());
+        assert_eq!("Steel Shortsword", primary_weapon.get_name());
     }
 
     #[test]

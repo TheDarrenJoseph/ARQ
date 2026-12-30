@@ -843,7 +843,7 @@ mod tests {
                 .get_name()
         );
         assert_eq!(
-            "Steel Arming Sword",
+            "Steel Shortsword",
             player_inventory_contents
                 .get(61)
                 .unwrap()
@@ -2691,7 +2691,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_source_contents
                     .get(58)
                     .unwrap()
@@ -2723,7 +2723,7 @@ mod tests {
                 real_player_inventory.get(57).get_self_item().get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_player_inventory.get(58).get_self_item().get_name()
             );
 
@@ -3142,7 +3142,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_source_contents
                     .get(61)
                     .unwrap()
@@ -3154,7 +3154,7 @@ mod tests {
             let updated_target = response.updated_scopes.target;
             assert!(updated_target.is_targeting_item_position());
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_target.get_self_item().get_name()
             );
 
@@ -3206,7 +3206,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_player_inventory_contents
                     .get(61)
                     .unwrap()
@@ -3328,7 +3328,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_source_contents
                     .get(61)
                     .unwrap()
@@ -3397,7 +3397,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_player_inventory_contents
                     .get(61)
                     .unwrap()
@@ -3531,7 +3531,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_source_contents
                     .get(61)
                     .unwrap()
@@ -3620,7 +3620,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_player_inventory_contents
                     .get(61)
                     .unwrap()
@@ -3659,7 +3659,7 @@ mod tests {
 
         let steel_arming_sword = player_inventory_contents.get(61).unwrap();
         assert_eq!(
-            "Steel Arming Sword",
+            "Steel Shortsword",
             steel_arming_sword.get_self_item().get_name()
         );
 
@@ -3740,7 +3740,7 @@ mod tests {
                 updated_target_contents.get(2).get_self_item().get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_target_contents.get(3).get_self_item().get_name()
             );
 
@@ -3805,7 +3805,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_target_contents
                     .get(3)
                     .unwrap()
@@ -3841,7 +3841,7 @@ mod tests {
 
         let steel_arming_sword = player_inventory_contents.get(61).unwrap();
         assert_eq!(
-            "Steel Arming Sword",
+            "Steel Shortsword",
             steel_arming_sword.get_self_item().get_name()
         );
 
@@ -3924,7 +3924,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 updated_source_contents
                     .get(30)
                     .unwrap()
@@ -4029,7 +4029,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Steel Arming Sword",
+                "Steel Shortsword",
                 real_player_inventory_contents
                     .get(30)
                     .unwrap()

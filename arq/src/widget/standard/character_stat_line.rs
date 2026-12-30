@@ -9,7 +9,7 @@ use crate::character::character_details::CharacterDetails;
 pub struct CharacterStatLineWidget {
     level: i32,
     health: i8,
-    loot_score: i32,
+    loot_score: u32,
     character_details: CharacterDetails,
 }
 
@@ -18,7 +18,7 @@ impl CharacterStatLineWidget {
         level: i32,
         health: i8,
         character_details: CharacterDetails,
-        loot_score: i32,
+        loot_score: u32,
     ) -> CharacterStatLineWidget {
         CharacterStatLineWidget {
             level,
@@ -40,11 +40,11 @@ impl CharacterStatLineWidget {
         self.health = health;
     }
 
-    pub fn get_loot_score(&self) -> i32 {
+    pub fn get_loot_score(&self) -> u32 {
         self.loot_score
     }
 
-    pub fn set_loot_score(&mut self, loot_score: i32) {
+    pub fn set_loot_score(&mut self, loot_score: u32) {
         self.loot_score = loot_score;
     }
 

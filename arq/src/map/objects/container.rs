@@ -42,7 +42,7 @@ impl Container {
         name: String,
         symbol: char,
         weight: f32,
-        value: i32,
+        value: u32,
         container_type: ContainerType,
         weight_limit: i32,
     ) -> Container {
@@ -370,32 +370,32 @@ impl Container {
         let mut weight_total = 0.0;
         match self.container_type {
             ContainerType::OBJECT | ContainerType::AREA => {
-                weight_total += self.get_self_item().weight.clone();
+                weight_total += self.get_self_item().weight_in_kgs.clone();
                 for c in self.get_contents() {
                     weight_total += c.get_weight_total();
                 }
                 return weight_total;
             }
             _ => {
-                weight_total += self.get_self_item().weight.clone();
+                weight_total += self.get_self_item().weight_in_kgs.clone();
             }
         }
         weight_total
     }
 
     pub(crate) fn get_contents_weight_total(&self) -> f32 {
-        return self.get_weight_total() - self.get_self_item().weight.clone();
+        return self.get_weight_total() - self.get_self_item().weight_in_kgs.clone();
     }
 
-    pub fn get_loot_value(&self) -> i32 {
+    pub fn get_loot_value(&self) -> u32 {
         let mut loot_total = 0;
         for c in &self.contents {
             match c.container_type {
                 ContainerType::ITEM => {
-                    loot_total += c.get_self_item().value;
+                    loot_total += c.get_self_item().value_in_squires;
                 }
                 ContainerType::OBJECT | ContainerType::AREA => {
-                    loot_total += c.get_self_item().value;
+                    loot_total += c.get_self_item().value_in_squires;
                     for c in c.get_contents() {
                         loot_total += c.get_loot_value();
                     }
@@ -495,12 +495,12 @@ impl Container {
                 let weight_total = match self.container_type {
                     ContainerType::OBJECT => {
                         let current_weight_total: f32 = self.get_weight_total();
-                        let item_weight: f32 = item.weight;
+                        let item_weight: f32 = item.weight_in_kgs;
                         current_weight_total + item_weight
                     }
                     ContainerType::AREA => {
                         // Only consider the weight of the item to be added
-                        item.weight
+                        item.weight_in_kgs
                     }
                     ContainerType::ITEM => {
                         return ErrorWrapper::internal_result(String::from(
@@ -517,7 +517,7 @@ impl Container {
                     return Err(ErrorWrapper::new_internal(String::from(format!(
                         "Cannot add item. Not enough free weight space in this container. Current weight total: {}, item weight: {}, weight limit: {}",
                         self.get_weight_total(),
-                        item.weight,
+                        item.weight_in_kgs,
                         weight_limit
                     ))));
                 }
@@ -565,8 +565,8 @@ mod tests {
         assert_eq!("Test Container", container.item.get_name());
         assert_eq!('X', container.item.symbol.character);
         assert_eq!(Colour::White, container.item.symbol.colour);
-        assert_eq!(1.0, container.item.weight);
-        assert_eq!(1, container.item.value);
+        assert_eq!(1.0, container.item.weight_in_kgs);
+        assert_eq!(1, container.item.value_in_squires);
 
         assert_eq!(ContainerType::OBJECT, container.container_type);
         assert_eq!(100, container.weight_limit);

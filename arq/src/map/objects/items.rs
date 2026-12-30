@@ -1,8 +1,10 @@
+use crate::map::objects::weapon_library::BladedWeaponType;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
 use crate::character::equipment::EquipmentSlot;
-use crate::map::objects::weapon_builder::{BladedWeaponType, WeaponBuilder};
+use crate::map::objects::item_library::Coin;
+use crate::map::objects::weapon_builder::{WeaponBuilder};
 use crate::map::tile::{Colour, Symbol};
 
 const DEFAULT_SYMBOL: Symbol = Symbol {
@@ -15,6 +17,7 @@ pub enum ItemType {
     ITEM,
     CONTAINER,
     WEAPON(Weapon),
+    COIN(Coin),
     HEADGEAR,
     TORSO,
     LEGS,
@@ -31,6 +34,7 @@ pub enum MaterialType {
     LEATHER,
     WOOD,
     STONE,
+    COPPER,
     BRONZE,
     TIN,
     IRON,
@@ -47,6 +51,7 @@ impl MaterialType {
             MaterialType::LEATHER => String::from("Leather"),
             MaterialType::WOOD => String::from("Wood"),
             MaterialType::STONE => String::from("Stone"),
+            MaterialType::COPPER => String::from("Copper"),
             MaterialType::BRONZE => String::from("Bronze"),
             MaterialType::TIN => String::from("Tin"),
             MaterialType::IRON => String::from("Iron"),
@@ -71,6 +76,10 @@ impl MaterialType {
             MaterialType::STONE => {
                 3 // Based on Basalt 2.9 g/cm3
             }
+            MaterialType::COPPER => {
+                // Pure Copper is 8.935 g/cm, but we're rounding here for simplicity
+                9
+            },
             MaterialType::BRONZE => 9,
             MaterialType::TIN => 7,
             MaterialType::IRON => 8,
@@ -84,7 +93,7 @@ impl MaterialType {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ItemForm {
-    COIN,
+    COIN(Coin),
     BAR,
     BLADED(BladedWeaponType),
     OTHER(String),
@@ -93,7 +102,7 @@ pub enum ItemForm {
 impl ItemForm {
     pub fn name(self) -> String {
         return match self {
-            ItemForm::COIN => String::from("Coin"),
+            ItemForm::COIN(c) => String::from("Coin"),
             ItemForm::BAR => String::from("Bar"),
             ItemForm::BLADED(_sword_type) => String::from("Sword"),
             ItemForm::OTHER(description) => description,
@@ -102,14 +111,14 @@ impl ItemForm {
 }
 
 pub struct Dimensions {
-    pub(crate) height: f32,
-    pub(crate) width: f32,
-    pub(crate) length: f32,
+    pub(crate) height_cm: f32,
+    pub(crate) width_cm: f32,
+    pub(crate) length_cm: f32,
 }
 
 impl Dimensions {
     pub fn area(&self) -> f32 {
-        self.height * self.width * self.length
+        self.height_cm * self.width_cm * self.length_cm
     }
 }
 
@@ -122,8 +131,8 @@ pub struct Item {
     // Future TODO add Dimensions once we have standardised item building
     pub name: String,
     pub symbol: Symbol,
-    pub weight: f32, // weight in Kilograms
-    pub value: i32,
+    pub weight_in_kgs: f32, // weight in Kilograms
+    pub value_in_squires: u32, // value in copper squired
     pub equipment_slot: Option<EquipmentSlot>,
 }
 
@@ -161,11 +170,14 @@ impl Item {
         self.name = name;
     }
 
-    pub fn get_weight(&self) -> f32 {
-        self.weight.clone()
+    pub fn get_weight_kgs(&self) -> f32 {
+        self.weight_in_kgs.clone()
     }
-    pub fn get_value(&self) -> i32 {
-        self.value.clone()
+    pub fn get_weight_grams(&self) -> f32 {
+        self.weight_in_kgs.clone() * 1000.0
+    }
+    pub fn get_value_in_squires(&self) -> u32 {
+        self.value_in_squires.clone()
     }
     pub fn is_container(&self) -> bool {
         self.item_type == ItemType::CONTAINER
@@ -198,7 +210,7 @@ impl Item {
        Builds a true item of the type ItemType::ITEM additional defaults e.g:
         UNKNOWN material type
     */
-    pub fn with_defaults(name: String, weight: f32, value: i32) -> Item {
+    pub fn with_defaults(name: String, weight: f32, value: u32) -> Item {
         Item {
             id: Uuid::new_v4(),
             item_type: ItemType::ITEM,
@@ -206,8 +218,8 @@ impl Item {
             material_type: MaterialType::UNKNOWN,
             name,
             symbol: DEFAULT_SYMBOL,
-            weight,
-            value,
+            weight_in_kgs: weight,
+            value_in_squires: value,
             equipment_slot: None,
         }
     }
@@ -221,7 +233,7 @@ impl Item {
         material_type: MaterialType,
         symbol: char,
         weight: f32,
-        value: i32,
+        value: u32,
     ) -> Item {
         Item {
             id,
@@ -230,8 +242,8 @@ impl Item {
             material_type,
             name,
             symbol: Symbol::new(symbol, Colour::White),
-            weight,
-            value,
+            weight_in_kgs: weight,
+            value_in_squires: value,
             equipment_slot: None,
         }
     }
@@ -243,7 +255,7 @@ impl Item {
         item_form: ItemForm,
         symbol: char,
         weight: f32,
-        value: i32,
+        value: u32,
     ) -> Item {
         Item {
             id,
@@ -252,8 +264,8 @@ impl Item {
             material_type,
             name,
             symbol: Symbol::new(symbol, Colour::White),
-            weight,
-            value,
+            weight_in_kgs: weight,
+            value_in_squires: value,
             equipment_slot: None,
         }
     }
@@ -261,7 +273,7 @@ impl Item {
     /*
      Builds an Item with the type of ItemType::CONTAINER,
     */
-    pub fn container_item(id: Uuid, name: String, symbol: char, weight: f32, value: i32) -> Item {
+    pub fn container_item(id: Uuid, name: String, symbol: char, weight: f32, value: u32) -> Item {
         Item {
             id,
             item_type: ItemType::CONTAINER,
@@ -269,8 +281,8 @@ impl Item {
             material_type: MaterialType::UNKNOWN,
             name,
             symbol: Symbol::new(symbol, Colour::White),
-            weight,
-            value,
+            weight_in_kgs: weight,
+            value_in_squires: value,
             equipment_slot: None,
         }
     }
@@ -300,8 +312,8 @@ mod tests {
         assert_eq!("Test Item", item.name);
         assert_eq!('X', item.symbol.character);
         assert_eq!(Colour::White, item.symbol.colour);
-        assert_eq!(1.0, item.weight);
-        assert_eq!(1, item.value);
+        assert_eq!(1.0, item.weight_in_kgs);
+        assert_eq!(1, item.value_in_squires);
     }
 
     #[test]
@@ -314,7 +326,7 @@ mod tests {
         assert_eq!("Test Container", item.name);
         assert_eq!('X', item.symbol.character);
         assert_eq!(Colour::White, item.symbol.colour);
-        assert_eq!(1.0, item.weight);
-        assert_eq!(1, item.value);
+        assert_eq!(1.0, item.weight_in_kgs);
+        assert_eq!(1, item.value_in_squires);
     }
 }

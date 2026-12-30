@@ -89,8 +89,8 @@ pub fn build_test_container() -> Container {
     assert_eq!("Test Container", container_self_item.get_name());
     assert_eq!('X', container_self_item.symbol.character);
     assert_eq!(Colour::White, container_self_item.symbol.colour);
-    assert_eq!(1.0, container_self_item.weight);
-    assert_eq!(1, container_self_item.value);
+    assert_eq!(1.0, container_self_item.weight_in_kgs);
+    assert_eq!(1, container_self_item.value_in_squires);
 
     for i in 1..=4 {
         let test_item = Item::with_defaults(format!("Test Item {}", i), 1.0, 100);
