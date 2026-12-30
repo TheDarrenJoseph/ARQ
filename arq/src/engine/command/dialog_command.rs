@@ -1,13 +1,10 @@
 use crate::engine::command::CommandState;
 use crate::engine::command::command::{Command, CommandResult};
-use crate::engine::event::ui::TerminalEventHandler;
 use crate::error::errors::ErrorWrapper;
 use crate::map::position::{Area, Position};
-use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::ui_util::center_area;
 use crate::view::MIN_RESOLUTION;
 use log::error;
-use ratatui::CompletedFrame;
 use ratatui::backend::Backend;
 use ratatui::prelude::{Color, Span, Style};
 use ratatui::widgets::{Block, Borders, Paragraph};

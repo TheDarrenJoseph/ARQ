@@ -7,7 +7,6 @@ use crate::engine::game_engine::GameEngine;
 use crate::error::errors::ErrorWrapper;
 use crate::menu;
 use crate::settings::Settings;
-use crate::ui::ui::MenuChoice;
 use crate::widget::StatefulWidgetType;
 use crate::widget::stateful::dropdown_widget::get_resolution_dropdown_options;
 use crate::widget::widgets::WidgetList;

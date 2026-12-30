@@ -1,6 +1,5 @@
 use crate::engine::command::CommandState;
 use crate::engine::command::command::{Command, CommandResult};
-use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::Level;
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::container::Container;
@@ -9,11 +8,8 @@ use crate::map::position::Position;
 use crate::map::room::Room;
 use crate::map::tile::TileType;
 use crate::map::tile::TileType::{NoTile, Wall, Window};
-use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::bindings::action_bindings::PlayerAction;
 use crate::ui::bindings::input_bindings::KeyBindings;
-use crate::ui::bindings::look_bindings::{LookInput, LookKeyBindings, map_look_input_to_side};
-use crate::ui::ui::UI;
+use crate::ui::bindings::look_bindings::{LookKeyBindings, map_look_input_to_side};
 use crate::ui::ui::UIViewMode::Map;
 use ratatui::backend::Backend;
 

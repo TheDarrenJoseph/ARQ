@@ -1,7 +1,6 @@
 use crate::engine::command::CommandState;
 use crate::engine::command::command::CommandIntent::{Continue, Done};
 use crate::error::errors::ErrorWrapper;
-use crate::ui::bindings::action_bindings::PlayerAction;
 use ratatui::backend::Backend;
 
 /*

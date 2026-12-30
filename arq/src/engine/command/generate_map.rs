@@ -1,14 +1,10 @@
 use crate::ErrorWrapper;
-use crate::engine::TurnOutcome;
 use crate::engine::command::CommandState;
 use crate::engine::command::command::{Command, CommandResult};
-use crate::engine::event::ui::TerminalEventHandler;
-use crate::engine::level::Levels;
 use crate::map::Map;
 use crate::map::map_generator::MapGenerator;
 use crate::progress::MultiStepProgress;
-use crate::terminal::terminal_manager::TerminalManager;
-use crate::ui::ui::{Draw, UI};
+use crate::ui::ui::Draw;
 use crate::widget::StandardWidgetType;
 use crate::widget::standard::loading_screen::LoadingScreenWidget;
 use log::info;

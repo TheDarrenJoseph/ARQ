@@ -17,7 +17,6 @@ use crate::engine::command::util::CurrentContainersData;
 use crate::engine::command::{CommandContext, CommandState};
 use crate::engine::engine_helpers::game_loop::game_loop;
 use crate::engine::engine_helpers::input_handler::InputHandler;
-use crate::engine::engine_helpers::menu::start_menu;
 use crate::engine::engine_helpers::spawning::{respawn_npcs, respawn_player};
 use crate::engine::event::ui::TerminalEventHandler;
 use crate::engine::level::{LevelChange, LevelChangeResult, Levels, init_level_manager};
@@ -31,7 +30,6 @@ use crate::settings::{
 use crate::sound::sound::{SoundSinks, build_sound_sinks};
 use crate::terminal::terminal_manager::TerminalManager;
 use crate::ui::bindings::action_bindings::PlayerAction;
-use crate::ui::bindings::input_bindings::KeyBindings;
 use crate::ui::resolution::Resolution;
 use crate::ui::ui::{MenuChoice, build_ui};
 use crate::ui::ui_areas::UI_AREA_NAME_CONSOLE;
@@ -477,7 +475,7 @@ impl<'a, B: Backend + Send> GameEngine<B> {
                 }
             }
             CommandContext::CharacterInfo(ref mut command) => {
-                let result = command.execute(command_state).await?;
+                let _result = command.execute(command_state).await?;
             }
             CommandContext::GenerateMap(ref mut command) => {
                 let result = command.execute(command_state).await?;
@@ -487,10 +485,10 @@ impl<'a, B: Backend + Send> GameEngine<B> {
             CommandContext::Combat => {
                 // TODO
             }
-            CommandContext::Open(ref command) => {
+            CommandContext::Open(_) => {
                 // TODO
             }
-            CommandContext::Look(ref command) => {
+            CommandContext::Look(_) => {
                 // TODO
             }
             CommandContext::Menu(ref mut command) => {
@@ -527,10 +525,10 @@ impl<'a, B: Backend + Send> GameEngine<B> {
 
                 command_intent = menu_result.command_intent
             }
-            CommandContext::GameOver(ref command) => {
+            CommandContext::GameOver(_) => {
                 // TODO
             }
-            CommandContext::Dialog(ref command) => {
+            CommandContext::Dialog(_) => {
                 // TODO
             }
         }
@@ -589,7 +587,7 @@ impl<'a, B: Backend + Send> GameEngine<B> {
             PlayerAction::MovePlayer(side) => CommandContext::MapView(Some(side.clone())),
             PlayerAction::Escape => {
                 let is_game_running = self.is_game_running();
-                let mut command = MenuCommand {
+                let command = MenuCommand {
                     menu: menu::build_start_menu(is_game_running),
                 };
                 CommandContext::Menu(command)

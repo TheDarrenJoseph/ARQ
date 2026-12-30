@@ -11,7 +11,7 @@ pub struct CombatCommand {
 impl<B: ratatui::backend::Backend + 'static> Command<(), B> for CombatCommand {
     async fn execute(
         &mut self,
-        state: CommandState<'_, B>,
+        _state: CommandState<'_, B>,
     ) -> Result<CommandResult<()>, ErrorWrapper> {
         // TODO
         return Ok(CommandResult::for_continue(()));
