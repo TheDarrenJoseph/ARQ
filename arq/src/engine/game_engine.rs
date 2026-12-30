@@ -375,108 +375,104 @@ impl <'a, B : Backend + Send> GameEngine<B> {
     }
     
     pub async fn handle_input(&mut self, key: KeyCode) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
-        let input_handler = &mut self.input_handler;
-
-        let action_result = input_handler.handle_input(key).await;
+        let action_result = &mut self.input_handler.handle_input(key).await;
         if let Some(action) = action_result {
-
-            // Build the main state provided to all commands
-            let command_state = CommandState {
-                levels: &mut self.levels,
-                ui_wrapper: &mut self.ui_wrapper,
-                settings: self.settings.clone()
-            };
-
-            // Handle execution (and re-execution) of the command depending on current context
-            // This will continue until we reach one of the exit results from the command
-
-            let mut command_intent : CommandIntent = CommandIntent::Continue;
-            match self.command_context {
-                CommandContext::MapView(ref side_result) => {
-                    if let Some(side) = side_result {
-                        let outcome = self.handle_player_movement(side.clone()).await?;
-                        return Ok(outcome);
-                    }
-                },
-                CommandContext::CharacterInfo(ref mut command) => {
-                    let result  = command.execute(
-                        command_state
-                    ).await?;
-                }
-                CommandContext::GenerateMap(ref mut command) => {
-                    let result  = command.execute(
-                        command_state
-                    ).await?;
-
-                    command_intent = result.command_intent
-                },
-                CommandContext::Combat => {
-                    // TODO
-                },
-                CommandContext::Open(ref command) => {
-                    // TODO
-                },
-                CommandContext::Look(ref command) => {
-                    // TODO
-                },
-                CommandContext::Menu(ref mut command) => {
-                    // Hide additional widgets when paused
-                    command_state.ui_wrapper.ui.render_additional = false;
-
-                    let menu_result = command.execute(
-                        command_state
-                    ).await?;
-
-                    match menu_result.result.side_effect {
-                        MenuSideEffect::Nothing => {}
-                        MenuSideEffect::EngineSettingsModified(settings) => {
-                            self.update_from_settings(settings).expect("Failed to update from settings");
-                        }
-                    }
-
-                    if let Some(ref menu_choice) = menu_result.result.menu_choice {
-                        match menu_choice {
-                            MenuChoice::PlayOrResume => {
-                                // Re-enable additional widgets now
-                                self.ui_wrapper.ui.render_additional = true;
-                                return Ok(CommandResult::for_done(Nothing));
-                            },
-                            MenuChoice::Quit => {
-                                self.stop_game();
-                                return Ok(CommandResult::for_done(ExitToMenu));
-                            },
-                            _ => {
-                                // anything else handled by the menu command
-                                return Ok(CommandResult::for_done(Nothing));
-                            }
-                        }
-                    }
-
-                    command_intent = menu_result.command_intent
-                },
-                CommandContext::GameOver(ref command) => {
-                    // TODO
-                },
-                CommandContext::Dialog(ref command) => {
-                    // TODO
-                },
-            }
-
-
             let command_context =  self.build_command_for_action(action.clone());
-            let level = self.levels.get_level_mut();
-
-            match action {
-                PlayerAction::MovePlayer(side) => {
-                    let outcome = self.handle_player_movement(side.clone()).await?;
-                    return Ok(outcome);
-                },
-                _ => todo!()
-            }
-
-            return Ok(CommandResult::for_done(Nothing));
+            self.command_context = command_context;
+            return  self.execute_existing_command().await
         }
         Ok(CommandResult::for_done(Nothing))
+    }
+
+    pub async fn execute_existing_command(&mut self) -> Result<CommandResult<TurnOutcome>, ErrorWrapper> {
+        // Build the main state provided to all commands
+        let command_state = CommandState {
+            levels: &mut self.levels,
+            ui_wrapper: &mut self.ui_wrapper,
+            settings: self.settings.clone()
+        };
+
+        // Handle execution (and re-execution) of the command depending on current context
+        // This will continue until we reach one of the exit results from the command
+
+        let mut command_intent : CommandIntent = CommandIntent::Continue;
+        match self.command_context {
+            CommandContext::MapView(ref side_result) => {
+                if let Some(side) = side_result {
+                    let outcome = self.handle_player_movement(side.clone()).await?;
+                    return Ok(outcome);
+                }
+            },
+            CommandContext::CharacterInfo(ref mut command) => {
+                let result  = command.execute(
+                    command_state
+                ).await?;
+            }
+            CommandContext::GenerateMap(ref mut command) => {
+                let result  = command.execute(
+                    command_state
+                ).await?;
+
+                command_intent = result.command_intent
+            },
+            CommandContext::Combat => {
+                // TODO
+            },
+            CommandContext::Open(ref command) => {
+                // TODO
+            },
+            CommandContext::Look(ref command) => {
+                // TODO
+            },
+            CommandContext::Menu(ref mut command) => {
+                // Hide additional widgets when paused
+                command_state.ui_wrapper.ui.render_additional = false;
+
+                let menu_result = command.execute(
+                    command_state
+                ).await?;
+
+                match menu_result.result.side_effect {
+                    MenuSideEffect::Nothing => {}
+                    MenuSideEffect::EngineSettingsModified(settings) => {
+                        self.update_from_settings(settings).expect("Failed to update from settings");
+                    }
+                }
+
+                if let Some(ref menu_choice) = menu_result.result.menu_choice {
+                    match menu_choice {
+                        MenuChoice::PlayOrResume => {
+                            // Re-enable additional widgets now
+                            self.ui_wrapper.ui.render_additional = true;
+                            return Ok(CommandResult::for_done(Nothing));
+                        },
+                        MenuChoice::Quit => {
+                            self.stop_game();
+                            return Ok(CommandResult::for_done(ExitToMenu));
+                        },
+                        _ => {
+                            // anything else handled by the menu command
+                            return Ok(CommandResult::for_done(Nothing));
+                        }
+                    }
+                }
+
+                command_intent = menu_result.command_intent
+            },
+            CommandContext::GameOver(ref command) => {
+                // TODO
+            },
+            CommandContext::Dialog(ref command) => {
+                // TODO
+            },
+        }
+
+        return Ok(
+            CommandResult {
+                result: Nothing,
+                command_intent: command_intent
+            }
+        );
     }
 
     fn build_command_for_action(&self, action: PlayerAction) -> CommandContext {

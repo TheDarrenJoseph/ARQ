@@ -17,12 +17,11 @@ pub async fn game_loop<B: ratatui::backend::Backend + Send>(engine: &mut GameEng
             Ok(outcome) => {
                 match outcome.result {
                     TurnOutcome::Nothing => {
-                        return Ok(CommandResult::for_continue(TurnOutcome::Nothing));
+                        // No-op
                     }
                     // Everything that needs to happen after every player turn
                     TurnOutcome::PlayerTurnMade => {
                         npc_turns(engine)?;
-                        return Ok(CommandResult::for_continue(TurnOutcome::PlayerTurnMade));
                     },
                     TurnOutcome::NewGame | TurnOutcome::ExitToMenu | TurnOutcome::Quit => {
                         return Ok(outcome);
