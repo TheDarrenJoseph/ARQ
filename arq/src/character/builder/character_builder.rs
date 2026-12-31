@@ -1,3 +1,4 @@
+use crate::map::objects::item_library::BAR_KILO_TIN;
 use crate::map::objects::builder::BlueprintBuilder;
 use std::sync::LazyLock;
 use uuid::Uuid;
@@ -10,6 +11,8 @@ use crate::character::stats::attributes::{AttributeScore, AttributeScores};
 use crate::character::{Character, Class, Race};
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::container::{Container, ContainerType};
+use crate::map::objects::item_builder::ItemBuilder;
+use crate::map::objects::item_library::BAR_KILO_BRONZE;
 use crate::map::objects::items::{Item, ItemForm, MaterialType};
 use crate::map::objects::weapon_builder::{WeaponBlueprint, WeaponBuilder};
 use crate::map::objects::weapon_library::{IRON_DAGGER, STEEL_SHORTSWORD};
@@ -40,15 +43,9 @@ pub fn build_dev_player_inventory() -> Container {
         ContainerType::AREA,
         1000000,
     );
-    let bronze_bar = Item::new_with_form(
-        Uuid::new_v4(),
-        "Bronze Bar".to_owned(),
-        MaterialType::BRONZE,
-        ItemForm::BAR,
-        'X',
-        1.0,
-        50,
-    );
+
+    let bronze_bar = ItemBuilder::new(&BAR_KILO_BRONZE).build();
+
     let mut bag = Container::new(
         Uuid::new_v4(),
         "Bag".to_owned(),
@@ -67,15 +64,7 @@ pub fn build_dev_player_inventory() -> Container {
         ContainerType::OBJECT,
         5,
     );
-    let tin_bar = Item::new_with_form(
-        Uuid::new_v4(),
-        "Tin Bar".to_owned(),
-        MaterialType::TIN,
-        ItemForm::BAR,
-        'X',
-        1.0,
-        50,
-    );
+    let tin_bar = ItemBuilder::new(&BAR_KILO_TIN).build();
 
     // +1 weight
     carton

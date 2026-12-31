@@ -1,9 +1,14 @@
+use crate::map::objects::item_library::{BarByWeight, COIN_GOLD_REGENT};
 use crate::map::objects::weapon_library::BladedWeaponType;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
 use crate::character::equipment::EquipmentSlot;
+use crate::map::objects::builder::BlueprintBuilder;
+use crate::map::objects::item_builder::ItemBuilder;
 use crate::map::objects::item_library::Coin;
+use crate::map::objects::item_library::Coin::{BARON, REGENT, SQUIRE};
+use crate::map::objects::items::MaterialType::GOLD;
 use crate::map::objects::loot::LootScore;
 use crate::map::objects::weapon_builder::{WeaponBuilder};
 use crate::map::tile::{Colour, Symbol};
@@ -90,12 +95,44 @@ impl MaterialType {
             MaterialType::UNKNOWN => 1,
         };
     }
+
+    pub fn value_per_kg_in_squires(&self) -> u32 {
+        return match self {
+            // --- Very abundant materials ---
+            // worth almost nothing so their value is just a small amount of squires
+            MaterialType::STONE => 1,
+            MaterialType::WOOD => 2,
+            // --- Harvested / Crafted Materials ---
+            // 36 Squires means 3 Barons per KG (36/12)
+            MaterialType::CLOTH => 36,
+            // 48 Squires means 4 Barons per KG (48/12)
+            MaterialType::LEATHER => 48,
+            // --- METALS --- Metals generally are higher value
+            // 144 Squires (12 Barons)
+            MaterialType::TIN => 144,
+            MaterialType::BRONZE => {
+                let tin_price_squires = MaterialType::TIN.value_per_kg_in_squires();
+                let copper_price_squires = MaterialType::COPPER.value_per_kg_in_squires();
+                // Basic 90% copper, 10% tin Bronze (9:1 copper-tin)
+                (copper_price_squires * 9 + tin_price_squires) / 10
+            },
+            // 180 Squires (15 Barons)
+            MaterialType::IRON => 180,
+            // 240 Squires (1 Regent - Steel is our most expensive single material so far)
+            MaterialType::STEEL => 240,
+            // These are tied to their coin values
+            MaterialType::COPPER => SQUIRE.value_per_kg_in_squires(self),
+            MaterialType::SILVER => BARON.value_per_kg_in_squires(self),
+            MaterialType::GOLD => REGENT.value_per_kg_in_squires(self),
+            MaterialType::UNKNOWN => 0
+        };
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ItemForm {
     COIN(Coin),
-    BAR,
+    BAR(BarByWeight),
     BLADED(BladedWeaponType),
     OTHER(String),
 }
@@ -104,7 +141,7 @@ impl ItemForm {
     pub fn name(self) -> String {
         return match self {
             ItemForm::COIN(c) => String::from("Coin"),
-            ItemForm::BAR => String::from("Bar"),
+            ItemForm::BAR(b) => String::from("Bar"),
             ItemForm::BLADED(_sword_type) => String::from("Sword"),
             ItemForm::OTHER(description) => description,
         };

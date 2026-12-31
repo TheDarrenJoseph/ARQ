@@ -50,12 +50,15 @@ pub fn build_weight_limit<'a>(
 
 #[cfg(test)]
 mod tests {
-    use ratatui::buffer::Buffer;
+    use crate::map::objects::builder::BlueprintBuilder;
+use ratatui::buffer::Buffer;
     use ratatui::widgets::Widget;
     use uuid::Uuid;
 
     use crate::item_list_selection::ItemListSelection;
     use crate::map::objects::container::{Container, ContainerType};
+    use crate::map::objects::item_builder::ItemBuilder;
+    use crate::map::objects::item_library::BAR_KILO_BRONZE;
     use crate::map::objects::items::{Item, ItemForm, MaterialType};
     use crate::map::position::{Area, Position};
     use crate::widget::util::paging::{build_page_count, build_weight_limit};
@@ -76,15 +79,8 @@ mod tests {
         const HEIGHT: i32 = 20;
         let area: Area = Area::new(Position::new(0, 0), WIDTH as u16, HEIGHT as u16);
         // AND we have a enough items to fill 2 pages of content
-        let bronze_bar = Item::new_with_form(
-            Uuid::new_v4(),
-            "".to_owned(),
-            MaterialType::BRONZE,
-            ItemForm::BAR,
-            'X',
-            1.0,
-            50,
-        );
+        let bronze_bar = ItemBuilder::new(&BAR_KILO_BRONZE).build();
+
         let mut items = Vec::new();
         for _i in 0..40 {
             items.push(bronze_bar.clone());

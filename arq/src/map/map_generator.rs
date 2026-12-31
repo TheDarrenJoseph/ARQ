@@ -18,6 +18,9 @@ use crate::map::room::{Room, build_room};
 use crate::map::tile::TileType::{Door, Entry, Exit, NoTile, Wall};
 use crate::map::tile::{TileDetails, TileType, build_library};
 use crate::map::{Map, Tiles};
+use crate::map::objects::builder::BlueprintBuilder;
+use crate::map::objects::item_builder::ItemBuilder;
+use crate::map::objects::item_library::{BAR_KILO_BRONZE, BAR_KILO_TIN};
 use crate::progress::{MultiStepProgress, Step};
 
 #[derive(Clone, Debug)]
@@ -103,15 +106,7 @@ pub fn build_dev_chest() -> Container {
     );
 
     // Items totalling 7 weight
-    let bronze_bar = Item::new_with_form(
-        Uuid::new_v4(),
-        "Bronze Bar".to_owned(),
-        MaterialType::BRONZE,
-        ItemForm::BAR,
-        'X',
-        1.0,
-        50,
-    );
+    let bronze_bar = ItemBuilder::new(&BAR_KILO_BRONZE).build();
     let mut bag = Container::new(
         Uuid::new_v4(),
         "Bag".to_owned(),
@@ -130,14 +125,8 @@ pub fn build_dev_chest() -> Container {
         ContainerType::OBJECT,
         5,
     );
-    let tin_bar = Item::new(
-        Uuid::new_v4(),
-        "Tin Bar".to_owned(),
-        MaterialType::TIN,
-        'X',
-        1.0,
-        50,
-    );
+    let tin_bar = ItemBuilder::new(&BAR_KILO_TIN).build();
+
     carton
         .add_item(tin_bar)
         .expect("Tin bar should have been added to the carton!");

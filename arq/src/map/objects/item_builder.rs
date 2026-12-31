@@ -1,10 +1,11 @@
 use std::f32::consts::PI;
 use std::fmt::format;
+use ratatui::widgets::Bar;
 use uuid::Uuid;
 use crate::character::equipment::EquipmentSlot;
 use crate::error::errors::ErrorWrapper;
 use crate::map::objects::builder::BlueprintBuilder;
-use crate::map::objects::item_library::Coin;
+use crate::map::objects::item_library::{BarByWeight, Coin};
 use crate::map::objects::items::{Item, ItemForm, ItemType, MaterialType};
 use crate::map::objects::weapon_builder::{WeaponBlueprint, WeaponBuilder};
 use crate::map::tile::{Colour, Symbol};
@@ -47,6 +48,9 @@ impl ItemBlueprint {
             ItemForm::COIN(coin) => {
                 Self::build_coin_blueprint(coin)
             },
+            ItemForm::BAR(bar_by_weight) => {
+                Self::build_bar_blueprint(bar_by_weight, material_type)
+            },
             _ => {
                 return Err(ErrorWrapper::new_internal(String::from(
                     format!(
@@ -64,12 +68,11 @@ impl ItemBlueprint {
         let density_grams_cm3 = material_type.density_grams_cm3() as f32;
         let weight_kg: f32 = match item_form.clone() {
             ItemForm::COIN(coin_type) => {
-                let dimensions_cm = coin_type.dimensions_cm();
-                // Calculate cylindrical volume
-                let radius = dimensions_cm.width_cm / 2.0;
-                let volume_cm3 = PI * radius.powi(2) * dimensions_cm.height_cm;
-                (density_grams_cm3 * volume_cm3) / 1000.0
+                coin_type.weight_kgs(&material_type)
             },
+            ItemForm::BAR(bar_by_weight) => {
+                bar_by_weight.weight_grams() as f32 / 1000.0
+            }
             _ => {
                 return Err(ErrorWrapper::new_internal(String::from(
                     format!(
@@ -140,6 +143,28 @@ impl ItemBlueprint {
                 )
             }
         }
+    }
+
+    fn build_bar_blueprint(bar_by_weight: BarByWeight, material_type: MaterialType) -> Result<ItemBlueprint, ErrorWrapper> {
+        let value_in_squires: u32 = bar_by_weight.value_in_squires(&material_type);
+        let weight_kgs = Self::determine_weight_kgs(
+            material_type.clone(),
+            ItemForm::BAR(bar_by_weight.clone())
+        )?;
+
+        let item_name = format!("{} {} Bar", bar_by_weight.name(), material_type.name());
+        Ok(
+            ItemBlueprint {
+                item_type: ItemType::ITEM,
+                item_form: ItemForm::BAR(bar_by_weight.clone()),
+                material_type,
+                name: item_name,
+                symbol: bar_by_weight.symbol().into(),
+                weight: weight_kgs,
+                value_in_squires: value_in_squires,
+                equipment_slot: None,
+            }
+        )
     }
 }
 

@@ -804,7 +804,7 @@ mod tests {
             bag_contents.get(0).unwrap().get_self_item().get_name()
         );
         assert_eq!(
-            "Bronze Bar",
+            "Large Bronze Bar",
             bag_contents.get(1).unwrap().get_self_item().get_name()
         );
 
@@ -2752,7 +2752,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Bronze Bar",
+                "Large Bronze Bar",
                 real_updated_bag_contents
                     .get(1)
                     .unwrap()
@@ -2815,7 +2815,7 @@ mod tests {
             bag_contents.get(0).unwrap().get_self_item().get_name()
         );
         assert_eq!(
-            "Bronze Bar",
+            "Large Bronze Bar",
             bag_contents.get(1).unwrap().get_self_item().get_name()
         );
 
@@ -2916,7 +2916,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Bronze Bar",
+                "Large Bronze Bar",
                 real_player_inventory_contents
                     .get(63)
                     .unwrap()
@@ -2955,7 +2955,7 @@ mod tests {
             bag_contents.get(0).unwrap().get_self_item().get_name()
         );
         assert_eq!(
-            "Bronze Bar",
+            "Large Bronze Bar",
             bag_contents.get(1).unwrap().get_self_item().get_name()
         );
 
@@ -3004,11 +3004,11 @@ mod tests {
                 updated_target.get_container().unwrap().get_contents().len()
             );
             assert_eq!(
-                "Tin Bar",
+                "Large Tin Bar",
                 updated_target.get_container().unwrap().get(0).get_name()
             );
             assert_eq!(
-                "Bronze Bar",
+                "Large Bronze Bar",
                 updated_target.get_container().unwrap().get(1).get_name()
             );
 
@@ -3032,8 +3032,8 @@ mod tests {
                 .expect("Failed to find real source container");
             assert_eq!("Carton", real_target.get_name());
             assert_eq!(2, real_target.get_contents().len());
-            assert_eq!("Tin Bar", real_target.get(0).get_name());
-            assert_eq!("Bronze Bar", real_target.get(1).get_name());
+            assert_eq!("Large Tin Bar", real_target.get(0).get_name());
+            assert_eq!("Large Bronze Bar", real_target.get(1).get_name());
 
             return; // pass
         }
@@ -3732,7 +3732,7 @@ mod tests {
                 updated_target_contents.get(0).get_self_item().get_name()
             );
             assert_eq!(
-                "Bronze Bar",
+                "Large Bronze Bar",
                 updated_target_contents.get(1).get_self_item().get_name()
             );
             assert_eq!(
@@ -3789,7 +3789,7 @@ mod tests {
                     .get_name()
             );
             assert_eq!(
-                "Bronze Bar",
+                "Large Bronze Bar",
                 real_target_contents
                     .get(1)
                     .unwrap()
